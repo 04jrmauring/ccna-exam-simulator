@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CCNA 200-301 — Cisco Packet Tracer Lab &amp; 100Q Exam Simulator</title>
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body>
   <div class="app-shell">
@@ -49,6 +49,15 @@
           <span class="nav-pill" id="sidebarExamPill">6L+100Q</span>
         </button>
 
+        <button class="nav-item" data-view="sections">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M3.5 5.25h13M3.5 10h13M3.5 14.75h8.5" stroke-linecap="round" />
+            <circle cx="15.25" cy="14.75" r="2" />
+          </svg>
+          <span>CCNA Sections</span>
+          <span class="nav-count" id="sidebarBankCount">2,672 Q</span>
+        </button>
+
         <button class="nav-item" data-view="virtual-labs">
           <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
             <rect x="2.5" y="4" width="15" height="10" rx="2" />
@@ -86,7 +95,7 @@
         <div class="readiness-card">
           <div class="readiness-header">
             <span>Exam Pool</span>
-            <strong class="text-cisco" id="sidebarPoolCount">1,563 Q / 45 Labs</strong>
+            <strong class="text-cisco" id="sidebarPoolCount">2,672 Q / 45 Labs</strong>
           </div>
           <div class="mini-bar">
             <div class="mini-bar-fill" id="sidebarProgressFill" style="width: 2%"></div>
@@ -508,6 +517,218 @@
         </div>
       </section>
 
+      <!-- VIEW 2B: CCNA SECTIONS (ALL 6 DOMAINS QUESTION BANK + PER-SECTION EXAM) -->
+      <section class="page-view view-section hidden" id="view-sections">
+        <!-- SUB-VIEW A: 6-SECTION OVERVIEW GRID -->
+        <div id="secOverviewPanel">
+          <div class="page-header-row">
+            <div>
+              <h1 class="page-h1">CCNA 200-301 Exam Sections &amp; Question Bank</h1>
+              <p class="page-sub" id="secOverviewSub">Browse all 2,672 questions organized by official CCNA 200-301 exam blueprint domain, or launch a focused timed/study exam for any section.</p>
+            </div>
+            <div class="sec-header-actions">
+              <button class="btn btn-secondary" id="secBrowseAllBtn">Browse All 2,672 Qs</button>
+              <button class="btn btn-primary" id="secQuickExamBtn">Take Custom Section Exam</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid sec-kpi-grid" id="secOverallKpis"></div>
+          <div class="sec-cards-grid" id="secCardsGrid"></div>
+        </div>
+
+        <!-- SUB-VIEW B: SECTION QUESTION BROWSER & INTERACTIVE REVIEWER -->
+        <div id="secBrowserPanel" class="hidden">
+          <div class="sec-top-bar">
+            <div class="sec-top-left">
+              <button class="btn btn-secondary btn-sm" id="secBackToOverviewBtn">&larr; All 6 Sections</button>
+              <div>
+                <h1 class="page-h1 sec-browser-title" id="secBrowserTitle">1.0 Network Fundamentals</h1>
+                <p class="page-sub" id="secBrowserMeta">Showing 518 questions</p>
+              </div>
+            </div>
+            <div class="sec-header-actions">
+              <button class="btn btn-secondary btn-sm" id="secResetProgressBtn" title="Clear saved practice mastery for this section">Reset Progress</button>
+              <button class="btn btn-primary btn-sm" id="secBrowserStartExamBtn">Take Exam on This Section</button>
+            </div>
+          </div>
+
+          <div class="sec-pill-strip" id="secSwitchPills"></div>
+
+          <div class="panel sec-filter-bar">
+            <div class="sec-search-wrap">
+              <input type="search" id="secSearchInput" class="sec-search-input" placeholder="Search questions, subtopics, CLI commands, IP addresses, or ID (e.g. CUSTOM-1023, OSPF, VLAN)..." />
+            </div>
+            <div class="sec-filter-controls">
+              <select id="secTypeFilter" class="sec-select" aria-label="Filter by question type">
+                <option value="all">All Types</option>
+                <option value="mcq">Single-Choice MCQ</option>
+                <option value="multi">Multi-Select (Choose 2/3)</option>
+                <option value="drag-drop">Drag &amp; Drop</option>
+                <option value="exhibit">With Exhibits Only</option>
+              </select>
+              <select id="secSourceFilter" class="sec-select" aria-label="Filter by question source">
+                <option value="all">All Pool (2,672)</option>
+                <option value="custom">Uploaded Mock Bank (1,124)</option>
+                <option value="core">Core Bank (1,548)</option>
+              </select>
+              <select id="secStatusFilter" class="sec-select" aria-label="Filter by study status">
+                <option value="all">All Status</option>
+                <option value="unanswered">Unanswered</option>
+                <option value="wrong">Previously Wrong</option>
+                <option value="correct">Mastered (Correct)</option>
+                <option value="bookmarked">Bookmarked</option>
+              </select>
+              <select id="secPageSizeSelect" class="sec-select" aria-label="Questions per page">
+                <option value="20" selected>20 / page</option>
+                <option value="50">50 / page</option>
+                <option value="100">100 / page</option>
+              </select>
+              <div class="sec-mode-toggle" role="group" aria-label="Study display mode">
+                <button type="button" class="sec-mode-btn active" data-secmode="practice" id="secModePracticeBtn">Practice Mode</button>
+                <button type="button" class="sec-mode-btn" data-secmode="review" id="secModeReviewBtn">Answer Key</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec-pagination-bar" id="secPaginationTop"></div>
+          <div class="sec-question-list" id="secQuestionList"></div>
+          <div class="sec-pagination-bar" id="secPaginationBottom"></div>
+        </div>
+
+        <!-- SUB-VIEW C: SECTION EXAM LAUNCHER + LIVE EXAM RUNNER -->
+        <div id="secExamPanel" class="hidden">
+          <!-- Setup Card -->
+          <div id="secExamSetup" class="panel card-pad sec-exam-setup">
+            <div class="sec-top-bar" style="margin-bottom: 14px;">
+              <div>
+                <span class="domain-badge" id="secExamSetupBadge">SECTION EXAM LAUNCHER</span>
+                <h1 class="page-h1" style="margin-top:6px;">Configure Your Section Exam</h1>
+                <p class="page-sub">Practice an interactive timed or instant-feedback exam focused strictly on your chosen CCNA 200-301 domain.</p>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="secExamCancelBtn">&larr; Back to Sections</button>
+            </div>
+
+            <div class="sec-setup-grid">
+              <div class="sec-setup-field">
+                <label for="secExamDomainSelect">CCNA 200-301 Section</label>
+                <select id="secExamDomainSelect" class="sec-select"></select>
+              </div>
+              <div class="sec-setup-field">
+                <label for="secExamCountSelect">Number of Questions</label>
+                <select id="secExamCountSelect" class="sec-select">
+                  <option value="25">25 Questions (~30 min)</option>
+                  <option value="50" selected>50 Questions (~60 min)</option>
+                  <option value="100">100 Questions (~120 min)</option>
+                  <option value="all">All Matching Questions</option>
+                </select>
+              </div>
+              <div class="sec-setup-field">
+                <label for="secExamSubsetSelect">Question Filter</label>
+                <select id="secExamSubsetSelect" class="sec-select">
+                  <option value="all">All Questions in Section</option>
+                  <option value="custom">Uploaded Mock Exam Bank Only</option>
+                  <option value="unmastered">Unanswered &amp; Previously Wrong Only</option>
+                  <option value="bookmarked">Bookmarked Questions Only</option>
+                  <option value="drag-drop">Drag &amp; Drops Only</option>
+                  <option value="exhibit">Exhibit Questions Only</option>
+                </select>
+              </div>
+              <div class="sec-setup-field">
+                <label for="secExamModeSelect">Exam Style</label>
+                <select id="secExamModeSelect" class="sec-select">
+                  <option value="exam">Strict Exam Mode (Timed, Grade on Submit)</option>
+                  <option value="study">Study Mode (Instant Explanations Allowed)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="sec-setup-summary" id="secExamSetupSummary"></div>
+
+            <div class="sec-setup-footer">
+              <button class="btn btn-secondary" id="secExamCancelBtn2">Cancel</button>
+              <button class="btn btn-primary" id="secExamLaunchBtn">Start Section Exam &rarr;</button>
+            </div>
+          </div>
+
+          <!-- Active Section Exam Workspace -->
+          <div id="secExamActive" class="hidden">
+            <div class="panel sec-exam-topbar">
+              <div class="sec-exam-topbar-left">
+                <button class="btn btn-secondary btn-sm" id="secExamExitBtn">&larr; Sections</button>
+                <div>
+                  <div class="sec-exam-title-row">
+                    <strong id="secExamRunTitle">1.0 Network Fundamentals — Section Exam</strong>
+                    <span class="domain-badge" id="secExamModeBadge">STRICT EXAM</span>
+                  </div>
+                  <span class="page-sub" id="secExamProgressMeta">Question 1 of 50 &bull; 0 Answered &bull; 0 Flagged</span>
+                </div>
+              </div>
+              <div class="sec-exam-topbar-right">
+                <button type="button" class="timer-pill" id="secExamPauseTimerBtn" title="Click to pause or resume section exam timer">
+                  <span>Time:</span>
+                  <strong id="secExamTimerDisplay" class="mono">01:00:00</strong>
+                </button>
+                <button type="button" class="ghost-btn" id="secExamGridToggleBtn">Question Grid &#9662;</button>
+                <button type="button" class="ghost-btn submit-btn" id="secExamSubmitBtn">Submit Section Exam</button>
+              </div>
+            </div>
+
+            <div class="progress-track" style="margin: 10px 0 14px;">
+              <div class="progress-fill" id="secExamProgressFill" style="width: 2%"></div>
+            </div>
+
+            <!-- Section Exam Results Card (revealed after submit) -->
+            <div id="secExamResults" class="panel card-pad sec-exam-results hidden"></div>
+
+            <!-- Collapsible Question Navigator Grid -->
+            <div class="panel question-grid-drawer hidden" id="secExamGridDrawer" style="margin-bottom: 14px;">
+              <div class="drawer-header">
+                <span class="drawer-title" id="secExamGridTitle">Section Exam Question Navigator</span>
+                <div class="drawer-filters" id="secExamGridFilters">
+                  <button type="button" class="filter-chip active" data-secgrid="all">All</button>
+                  <button type="button" class="filter-chip" data-secgrid="unanswered">Unanswered</button>
+                  <button type="button" class="filter-chip" data-secgrid="flagged">Flagged</button>
+                  <button type="button" class="filter-chip" data-secgrid="wrong">Wrong</button>
+                </div>
+              </div>
+              <div class="question-grid" id="secExamGrid"></div>
+            </div>
+
+            <!-- Active Question Card -->
+            <div class="panel qa-card sec-exam-card">
+              <div class="qa-meta-row">
+                <div class="qa-badges">
+                  <span class="q-badge" id="secExamQBadge">Q1</span>
+                  <span class="domain-badge" id="secExamDomainBadge">1.0 Network Fundamentals</span>
+                  <span class="subtopic-badge" id="secExamSubtopicBadge">Subtopic</span>
+                  <span class="type-badge hidden" id="secExamTypeBadge">Choose 2</span>
+                  <span class="flagged-badge hidden" id="secExamFlaggedBadge">Flagged</span>
+                </div>
+                <span class="q-pool-id mono" id="secExamPoolId">Pool ID</span>
+              </div>
+
+              <div class="question-exhibit hidden" id="secExamExhibit"></div>
+              <h2 class="question-stem" id="secExamStem"></h2>
+              <div class="options-list" id="secExamOptions"></div>
+
+              <div class="qa-controls-row">
+                <div class="qa-left-actions">
+                  <button type="button" class="btn btn-secondary" id="secExamFlagBtn"><span>Mark for Review</span></button>
+                  <button type="button" class="btn btn-secondary" id="secExamBookmarkBtn"><span>Bookmark</span></button>
+                  <button type="button" class="btn btn-secondary" id="secExamExplainBtn"><span>Show Answer Explanation</span></button>
+                </div>
+                <div class="qa-right-actions">
+                  <button type="button" class="btn btn-secondary" id="secExamPrevBtn">&larr; Previous</button>
+                  <button type="button" class="btn btn-primary" id="secExamNextBtn">Next &rarr;</button>
+                </div>
+              </div>
+
+              <div class="explanation-box hidden" id="secExamExplanation"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- VIEW 3: VIRTUAL LABS (All 20 Labs Catalog) -->
       <section class="page-view view-section hidden" id="view-virtual-labs">
         <div class="page-header-row">
@@ -750,10 +971,10 @@ line vty 0 15 -&gt; login local | transport input ssh</pre>
   <script src="data/questions_vol3.js?v=11"></script>
   <script src="data/questions_vol4.js?v=11"></script>
   <script src="data/questions_vol5.js?v=11"></script>
-  <script src="data/drag_drops.js?v=14"></script>
-  <script src="data/questions_custom.js?v=14"></script>
-  <script src="data/labs.js?v=14"></script>
-  <script src="data/labs_enterprise.js?v=14"></script>
-  <script src="app.js?v=14"></script>
+  <script src="data/drag_drops.js?v=15"></script>
+  <script src="data/questions_custom.js?v=15"></script>
+  <script src="data/labs.js?v=15"></script>
+  <script src="data/labs_enterprise.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

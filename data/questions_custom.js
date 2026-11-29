@@ -6717,7 +6717,7 @@ interface fastethernet0/1
     {
       id: "CUSTOM-0341",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "Control Plane vs Data Plane Functions",
       stem: "Which function is performed by the control plane on a network router?",
       options: [
@@ -6812,7 +6812,7 @@ interface fastethernet0/1
     {
       id: "CUSTOM-0348",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "REST API HTTP Accept Header",
       stem: "When a client sends an HTTP request to a RESTful API, which standard request header tells the server what response media type (such as JSON) the client expects to receive?",
       options: [
@@ -6927,7 +6927,7 @@ interface fastethernet0/1
     {
       id: "CUSTOM-0357",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "SDN Forwarding Plane",
       stem: "In a Software-Defined Networking (SDN) architecture, which plane is directly responsible for forwarding user-generated packets through network devices?",
       options: [
@@ -7331,7 +7331,7 @@ ip dhcp pool VLAN120
     {
       id: "CUSTOM-0380",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "SDN Northbound REST API Interface",
       stem: "Which statement accurately describes a northbound REST API in a Software-Defined Networking (SDN) architecture?",
       options: [
@@ -7611,7 +7611,7 @@ Router2(config-router)# no passive-interface GigabitEthernet1/1`,
     {
       id: "CUSTOM-0397",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "JSON Data Serialization Characteristics",
       stem: "Which statement accurately describes the JSON (JavaScript Object Notation) data format?",
       options: [
@@ -7888,7 +7888,7 @@ S       10.10.10.0 [1/0] via 20.20.20.1`,
     {
       id: "CUSTOM-0408",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "Identifying JSON Data Structures (Array)",
       exhibit: {
         title: "JSON Payload Snippet",
@@ -8079,7 +8079,7 @@ O*IA 0.0.0.0/0 [110/84] via 192.168.30.10, 00:10:36, Serial0/0.1`,
     {
       id: "CUSTOM-0414",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "SDN Controller Centralized Control Plane",
       stem: "What is the primary operational role of the controller in a Software-Defined Networking (SDN) architecture?",
       options: [
@@ -8243,7 +8243,7 @@ B*   0.0.0.0/0 [20/0] via 10.10.10.18, 01:17:58`,
     {
       id: "CUSTOM-0422",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "Network Management Automation Benefits",
       stem: "What is an expected operational outcome when an organization deploys centralized network management automation (such as an SDN controller / Cisco Catalyst Center)?",
       options: [
@@ -8487,7 +8487,7 @@ S*   0.0.0.0/0 [1/0] via 10.10.10.14`,
     {
       id: "CUSTOM-0436",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "Identifying Keys in a JSON Schema",
       exhibit: {
         title: "JSON Device Inventory Array",
@@ -8771,7 +8771,7 @@ Management Addresses:
       type: "multi",
       chooseCount: 2,
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "SDN Southbound API Protocols",
       stem: "Which two protocols function as southbound APIs between an SDN controller and underlying network devices? (Choose two.)",
       options: [
@@ -8851,7 +8851,7 @@ Management Addresses:
     {
       id: "CUSTOM-0455",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "SDN Southbound API Purpose",
       stem: "What is the primary function of a southbound API in a Software-Defined Networking (SDN) architecture?",
       options: [
@@ -9034,7 +9034,7 @@ Global LLDP Information:
     {
       id: "CUSTOM-0463",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "Role of Controller in Controller-Based Networking",
       stem: "What is the role of the controller in a controller-based (SDN) enterprise networking architecture?",
       options: [
@@ -9232,7 +9232,7 @@ access-list 100 permit ip any any`,
       type: "multi",
       chooseCount: 2,
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "Ansible Automation Components",
       stem: "Which two core Ansible components are required to build an automation script that configures a VLAN on a Cisco switch? (Choose two.)",
       options: [
@@ -9603,7 +9603,7 @@ access-list 100 deny ip any any log`,
     {
       id: "CUSTOM-0490",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "REST API CRUD Mapping (HTTP GET)",
       stem: "In RESTful API design, which CRUD database operation directly corresponds to the HTTP GET method?",
       options: [
@@ -9746,7 +9746,7 @@ Security Violation Count   : 1`,
     {
       id: "CUSTOM-0499",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "Cisco DNA Center Campus Deployment Advantages",
       stem: "An organization wants to shorten the time required to roll out and configure new campus network devices compared to traditional box-by-box management. Which advantage makes Cisco DNA Center (Catalyst Center) well suited for this goal?",
       options: [
@@ -10111,7 +10111,7 @@ S*   0.0.0.0/0 [1/0] via 10.10.11.2`,
     {
       id: "CUSTOM-0518",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "Identifying Values in a JSON Schema",
       exhibit: {
         title: "JSON Device Array",
@@ -10321,7 +10321,7 @@ Neighbor ID     Pri   State           Dead Time   Address         Interface
     {
       id: "CUSTOM-0533",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "Cisco DNA Center vs Traditional Campus Management",
       stem: "Which key architectural term differentiates Cisco DNA Center (Catalyst Center) device management from traditional campus network management?",
       options: [
@@ -23449,7 +23449,7 @@ eth1: mtu 1500 qdisc pfifo_fast qlen 1000
       id: "DD-C038",
       type: "drag-drop",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "REST API HTTP Methods & Behaviors",
       mode: "match",
       stem: "Drag and drop each REST API HTTP method from the left onto the behavior it performs on the right.",
@@ -23473,7 +23473,7 @@ eth1: mtu 1500 qdisc pfifo_fast qlen 1000
       id: "DD-C039",
       type: "drag-drop",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "REST API CRUD Actions Mapping",
       mode: "match",
       stem: "Drag and drop the REST API HTTP methods from the left onto the CRUD actions they perform on the right. (Not all methods are used.)",
@@ -23496,7 +23496,7 @@ eth1: mtu 1500 qdisc pfifo_fast qlen 1000
       id: "DD-C040",
       type: "drag-drop",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "Controller-Based vs Traditional Networking",
       mode: "match",
       stem: "Drag and drop each networking characteristic from the left into the correct architecture category on the right.",
@@ -23800,7 +23800,7 @@ S*   0.0.0.0/0 [1/0] via 10.10.11.2`,
       id: "DD-C051",
       type: "drag-drop",
       sectionCode: "6.0",
-      section: "6.0 Automation",
+      section: "6.0 Automation and Programmability",
       subtopic: "SDN Northbound API Characteristics",
       mode: "match",
       stem: "Drag and drop the four characteristics of SDN northbound APIs from the left into any of the four slots on the right. (Not all characteristics are used.)",

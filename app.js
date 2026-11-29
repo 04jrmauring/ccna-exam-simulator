@@ -1517,8 +1517,10 @@
     const nodes = topo.nodes || [];
     const links = topo.links || [];
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-    const w = topo.width || 460;
-    const h = topo.height || 120;
+    const maxNodeX = nodes.reduce((m, n) => Math.max(m, (n.x || 0) + Math.max(40, Math.round((n.label || "").length * 3.8 + 16))), 380);
+    const maxNodeY = nodes.reduce((m, n) => Math.max(m, (n.y || 0) + 34), 100);
+    const w = topo.width || Math.max(460, maxNodeX + 24);
+    const h = topo.height || Math.max(120, maxNodeY + 12);
 
     let svgParts = [];
     links.forEach((lnk) => {
@@ -1539,10 +1541,11 @@
         const ry = y2 + (dy < 0 ? -7 : dy > 0 ? 14 : -8);
         svgParts.push(`<text x="${rx}" y="${ry}" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#0f172a" text-anchor="middle">${escapeHtml(lnk.rightLabel)}</text>`);
       }
-      if (lnk.midLabel) {
+      const centerLabel = lnk.midLabel || lnk.label;
+      if (centerLabel) {
         const mx = (a.x + b.x) / 2;
         const my = (y1 + y2) / 2 - 8;
-        svgParts.push(`<text x="${mx}" y="${my}" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#0369a1" text-anchor="middle">${escapeHtml(lnk.midLabel)}</text>`);
+        svgParts.push(`<text x="${mx}" y="${my}" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#0369a1" text-anchor="middle">${escapeHtml(centerLabel)}</text>`);
       }
     });
 
@@ -1581,6 +1584,29 @@
     return `<div class="exhibit-topo-wrap"><svg class="exhibit-topo-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Network topology diagram">${svgParts.join("")}</svg></div>`;
   }
 
+  function buildExhibitHtml(exhibit) {
+    if (!exhibit) return "";
+    const parts = [];
+    parts.push(`<div class="exhibit-header"><span>${escapeHtml(exhibit.title || "Exhibit")}</span><span>CCNA Reference</span></div>`);
+    const topoObj = exhibit.topology || (exhibit.type === "topology" && Array.isArray(exhibit.nodes) ? exhibit : null);
+    if (topoObj) {
+      parts.push(renderExhibitTopologySvg(topoObj));
+    }
+    const tableObj = exhibit.table || (exhibit.type === "table" && Array.isArray(exhibit.headers) ? exhibit : null);
+    if (tableObj && Array.isArray(tableObj.headers) && Array.isArray(tableObj.rows)) {
+      const ths = tableObj.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
+      const trs = tableObj.rows
+        .map((r) => `<tr>${r.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
+        .join("");
+      parts.push(`<div class="exhibit-table-wrap"><table class="exhibit-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`);
+    }
+    const codeText = exhibit.code || (exhibit.type === "code" ? exhibit.content : null);
+    if (codeText) {
+      parts.push(`<pre class="exhibit-code">${escapeHtml(codeText)}</pre>`);
+    }
+    return parts.join("");
+  }
+
   function renderQuestionExhibit(exhibit) {
     if (!el.questionExhibit) return;
     if (!exhibit) {
@@ -1589,22 +1615,7 @@
       return;
     }
     el.questionExhibit.classList.remove("hidden");
-    const parts = [];
-    parts.push(`<div class="exhibit-header"><span>${escapeHtml(exhibit.title || "Exhibit")}</span><span>CCNA Reference</span></div>`);
-    if (exhibit.topology) {
-      parts.push(renderExhibitTopologySvg(exhibit.topology));
-    }
-    if (exhibit.table && Array.isArray(exhibit.table.headers) && Array.isArray(exhibit.table.rows)) {
-      const ths = exhibit.table.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
-      const trs = exhibit.table.rows
-        .map((r) => `<tr>${r.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
-        .join("");
-      parts.push(`<div class="exhibit-table-wrap"><table class="exhibit-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`);
-    }
-    if (exhibit.code) {
-      parts.push(`<pre class="exhibit-code">${escapeHtml(exhibit.code)}</pre>`);
-    }
-    el.questionExhibit.innerHTML = parts.join("");
+    el.questionExhibit.innerHTML = buildExhibitHtml(exhibit);
   }
 
   function renderQuestion() {
@@ -1901,6 +1912,8 @@
     const totalPool = QUESTION_POOL.length + DRAG_DROP_POOL.length;
     const sidebarPoolEl = document.getElementById("sidebarPoolCount");
     if (sidebarPoolEl) sidebarPoolEl.textContent = `${totalPool.toLocaleString()} Q / ${LAB_POOL.length} Labs`;
+    const sidebarBankEl = document.getElementById("sidebarBankCount");
+    if (sidebarBankEl) sidebarBankEl.textContent = `${totalPool.toLocaleString()} Q`;
     const kpiTotalEl = document.getElementById("kpiTotalPool");
     if (kpiTotalEl) kpiTotalEl.textContent = totalPool.toLocaleString();
     const kpiSubEl = document.getElementById("kpiPoolSub");
@@ -2036,6 +2049,7 @@
     if (target) target.classList.remove("hidden");
     document.querySelectorAll(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.view === viewName));
     if (viewName === "dashboard") renderDashboard();
+    if (viewName === "sections") renderSectionsView();
     if (viewName === "virtual-labs") renderLabCatalog();
     if (viewName === "analytics") renderAnalytics();
   }
@@ -2318,6 +2332,1421 @@
     updateUnseenDeckLabel();
     showToast(`Unseen ${QUESTION_POOL.length.toLocaleString()}-MCQ, ${DRAG_DROP_POOL.length}-Drag & Drop & ${LAB_POOL.length}-lab deck reset! Click 'New Exam' for a fresh draw.`);
   });
+
+  // ============================================================================
+  // CCNA SECTIONS QUESTION BANK + DEDICATED PER-SECTION EXAM ENGINE
+  // ============================================================================
+  const BANK_PROGRESS_KEY = "ccna_200_301_bank_progress_v1";
+  const BANK_BOOKMARKS_KEY = "ccna_200_301_bank_bookmarks_v1";
+
+  const ALL_BANK_QUESTIONS = [
+    ...QUESTION_POOL.map((q) => ({
+      ...q,
+      isCustom: String(q.id || "").startsWith("CUSTOM-"),
+    })),
+    ...DRAG_DROP_POOL.map((d) => ({
+      ...d,
+      type: "drag-drop",
+      isCustom: String(d.id || "").startsWith("DD-C"),
+    })),
+  ];
+
+  function loadBankProgress() {
+    try {
+      const obj = JSON.parse(localStorage.getItem(BANK_PROGRESS_KEY) || "{}");
+      return obj && typeof obj === "object" ? obj : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveBankProgress(obj) {
+    try {
+      localStorage.setItem(BANK_PROGRESS_KEY, JSON.stringify(obj));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function isAnswerCompleteFor(q, ans) {
+    if (!q) return false;
+    if (q.type === "drag-drop") {
+      if (!ans || typeof ans !== "object") return false;
+      return q.targets.every((t) => Boolean(ans[t.id]));
+    }
+    if (q.type === "multi") {
+      const need = q.chooseCount || (Array.isArray(q.correct) ? q.correct.length : 2);
+      return Array.isArray(ans) && ans.length === need;
+    }
+    return Boolean(ans);
+  }
+
+  function evaluateAnswerFor(q, ans) {
+    if (!q) return false;
+    if (q.type === "drag-drop") {
+      if (!ans || typeof ans !== "object") return false;
+      const used = new Set();
+      for (const t of q.targets) {
+        const placed = ans[t.id];
+        if (!placed || used.has(placed)) return false;
+        used.add(placed);
+        if (!isDragDropSlotCorrect(t, placed)) return false;
+      }
+      return true;
+    }
+    if (q.type === "multi") {
+      if (!Array.isArray(ans) || !Array.isArray(q.correct)) return false;
+      if (ans.length !== q.correct.length) return false;
+      return ans.slice().sort().join(",") === q.correct.slice().sort().join(",");
+    }
+    return ans === q.correct;
+  }
+
+  const secState = {
+    subView: "overview", // overview | browser | exam-setup | exam-active
+    sectionCode: "all",
+    search: "",
+    typeFilter: "all",
+    sourceFilter: "all",
+    statusFilter: "all",
+    studyDisplay: "practice", // practice | review
+    page: 1,
+    pageSize: 20,
+    progress: loadBankProgress(),
+    bookmarks: loadIdSet(BANK_BOOKMARKS_KEY),
+    // Per-card transient interaction state in browser practice mode
+    browserAnswers: {}, // { [qId]: ans }
+    browserRevealed: new Set(), // Set<qId>
+    browserDdSelected: {}, // { [qId]: itemId }
+    // Dedicated Section Exam state
+    exam: {
+      active: false,
+      sectionCode: "1.0",
+      mode: "exam", // exam | study
+      questions: [],
+      currentIdx: 0,
+      answers: {}, // { [idx]: ans }
+      flagged: new Set(),
+      submitted: false,
+      showExplanation: false,
+      ddSelectedItemId: null,
+      gridFilter: "all",
+      secondsRemaining: 3600,
+      timerPaused: false,
+    },
+  };
+
+  function persistBankBookmarks() {
+    saveIdSet(BANK_BOOKMARKS_KEY, secState.bookmarks);
+  }
+
+  function recordBankMastery(qId, isCorrect) {
+    if (!qId) return;
+    secState.progress[qId] = isCorrect ? "correct" : "wrong";
+    saveBankProgress(secState.progress);
+  }
+
+  function getDomainNameByCode(code) {
+    if (code === "all") return "All 6 CCNA 200-301 Sections";
+    const found = BLUEPRINT.find((b) => b.code === code);
+    return found ? found.name : code;
+  }
+
+  function buildInteractiveDragDropBoard(q, placements, opts) {
+    const {
+      locked = false,
+      canReveal = false,
+      selectedItemId = null,
+      onSelectItem,
+      onPlaceItem,
+      onRemoveTarget,
+      onReset,
+    } = opts;
+
+    const currentPlacements = placements && typeof placements === "object" ? placements : {};
+    const items = q.shuffledItems || q.items;
+    const itemById = new Map(q.items.map((it) => [it.id, it]));
+    const placedIds = new Set(Object.values(currentPlacements).filter(Boolean));
+    const placedCount = q.targets.filter((t) => Boolean(currentPlacements[t.id])).length;
+
+    const wrap = document.createElement("div");
+    wrap.className = "dd-workspace";
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "dd-toolbar";
+    toolbar.innerHTML = `
+      <span>${q.mode === "order" ? "Drag items into exact order (or click an item, then click a slot)." : "Drag items onto matching targets (or click an item, then click a slot)."}</span>
+      <div class="dd-toolbar-right">
+        <span class="dd-progress-pill${placedCount === q.targets.length ? " complete" : ""}">${placedCount} / ${q.targets.length} Placed</span>
+        <button type="button" class="dd-reset-btn" ${locked || placedCount === 0 ? "disabled" : ""}>Reset Slots</button>
+      </div>
+    `;
+    toolbar.querySelector(".dd-reset-btn").addEventListener("click", () => {
+      if (!locked && onReset) onReset();
+    });
+    wrap.appendChild(toolbar);
+
+    const cols = document.createElement("div");
+    cols.className = "dd-columns";
+
+    const leftCol = document.createElement("div");
+    leftCol.className = "dd-col";
+    leftCol.innerHTML = `<div class="dd-col-title">Source Items (${items.length - placedIds.size} available)</div>`;
+    const bankList = document.createElement("div");
+    bankList.className = "dd-bank-list";
+
+    items.forEach((item) => {
+      const isPlaced = placedIds.has(item.id);
+      const isSelected = selectedItemId === item.id;
+      const chip = document.createElement("div");
+      chip.className = `dd-item${isPlaced ? " used" : ""}${isSelected ? " selected" : ""}`;
+      chip.draggable = !locked && !isPlaced;
+      chip.innerHTML = `<span class="dd-grip" aria-hidden="true">⋮⋮</span><span>${escapeHtml(item.label)}</span>`;
+      if (!locked && !isPlaced) {
+        chip.addEventListener("dragstart", (e) => {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", item.id);
+          e.dataTransfer.setData("text/x-dd-item", item.id);
+        });
+        chip.addEventListener("click", () => {
+          if (onSelectItem) onSelectItem(isSelected ? null : item.id);
+        });
+      }
+      bankList.appendChild(chip);
+    });
+    leftCol.appendChild(bankList);
+    cols.appendChild(leftCol);
+
+    const rightCol = document.createElement("div");
+    rightCol.className = "dd-col";
+    rightCol.innerHTML = `<div class="dd-col-title">${q.mode === "order" ? "Target Sequence" : "Target Categories"}</div>`;
+    const targetList = document.createElement("div");
+    targetList.className = "dd-target-list";
+
+    q.targets.forEach((target) => {
+      const placedId = currentPlacements[target.id] || null;
+      const placedItem = placedId ? itemById.get(placedId) : null;
+      const slotCorrect = isDragDropSlotCorrect(target, placedId);
+
+      const card = document.createElement("div");
+      card.className = "dd-target-card";
+      if (canReveal) card.classList.add(slotCorrect ? "dd-correct" : "dd-wrong");
+
+      const lbl = document.createElement("div");
+      lbl.className = "dd-target-label";
+      let statusBadge = "";
+      if (canReveal) {
+        statusBadge = slotCorrect
+          ? '<span style="color:#86efac;font-size:11px;">✓ Correct</span>'
+          : '<span style="color:#fca5a5;font-size:11px;">✕ Incorrect</span>';
+      }
+      lbl.innerHTML = `<span>${escapeHtml(target.label)}</span>${statusBadge}`;
+      card.appendChild(lbl);
+
+      const zone = document.createElement("div");
+      zone.className = `dd-dropzone${placedItem ? " has-item" : ""}`;
+      if (placedItem) {
+        const chip = document.createElement("div");
+        chip.className = "dd-placed-chip";
+        chip.draggable = !locked;
+        chip.innerHTML = `<span class="dd-grip" aria-hidden="true">⋮⋮</span><span>${escapeHtml(placedItem.label)}</span>`;
+        if (!locked) {
+          chip.addEventListener("dragstart", (e) => {
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", placedItem.id);
+            e.dataTransfer.setData("text/x-dd-item", placedItem.id);
+          });
+        }
+        zone.appendChild(chip);
+
+        if (!locked) {
+          const rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.className = "dd-remove-btn";
+          rmBtn.title = "Return item to source bank";
+          rmBtn.textContent = "×";
+          rmBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (onRemoveTarget) onRemoveTarget(target.id);
+          });
+          zone.appendChild(rmBtn);
+        }
+      } else {
+        zone.textContent = selectedItemId && !locked ? "Click here to place selected item" : "Drop item here";
+      }
+      card.appendChild(zone);
+
+      if (canReveal && !slotCorrect) {
+        const expectedIds = Array.isArray(target.accepts) ? target.accepts : [target.accepts];
+        const expectedLabels = expectedIds.map((id) => itemById.get(id)?.label).filter(Boolean).join("  OR  ");
+        const hint = document.createElement("div");
+        hint.className = "dd-expected-hint";
+        hint.innerHTML = `<strong>Expected:</strong> ${escapeHtml(expectedLabels)}`;
+        card.appendChild(hint);
+      }
+
+      if (!locked) {
+        card.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          card.classList.add("drag-over");
+        });
+        card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+        card.addEventListener("drop", (e) => {
+          e.preventDefault();
+          card.classList.remove("drag-over");
+          const draggedId = e.dataTransfer.getData("text/x-dd-item") || e.dataTransfer.getData("text/plain");
+          if (draggedId && itemById.has(draggedId) && onPlaceItem) {
+            onPlaceItem(draggedId, target.id);
+          }
+        });
+        card.addEventListener("click", () => {
+          if (selectedItemId && onPlaceItem) {
+            onPlaceItem(selectedItemId, target.id);
+          }
+        });
+      }
+
+      targetList.appendChild(card);
+    });
+
+    rightCol.appendChild(targetList);
+    cols.appendChild(rightCol);
+    wrap.appendChild(cols);
+    return wrap;
+  }
+
+  function applyDdPlacement(existingMap, itemId, targetId) {
+    const next = { ...(existingMap && typeof existingMap === "object" ? existingMap : {}) };
+    let sourceTargetId = null;
+    Object.keys(next).forEach((tId) => {
+      if (next[tId] === itemId) sourceTargetId = tId;
+    });
+    const displaced = next[targetId] || null;
+    if (sourceTargetId && sourceTargetId !== targetId) {
+      if (displaced) next[sourceTargetId] = displaced;
+      else delete next[sourceTargetId];
+    }
+    next[targetId] = itemId;
+    return next;
+  }
+
+  function buildDragDropAnswerKeyHtml(q) {
+    const itemById = new Map(q.items.map((it) => [it.id, it.label]));
+    const rows = q.targets
+      .map((t) => {
+        const acc = Array.isArray(t.accepts) ? t.accepts : [t.accepts];
+        const ansText = acc.map((id) => itemById.get(id) || id).join("  /  ");
+        return `<tr><td><strong>${escapeHtml(t.label)}</strong></td><td style="color:#86efac;">${escapeHtml(ansText)}</td></tr>`;
+      })
+      .join("");
+    return `<table class="sec-dd-answer-table"><thead><tr><th>Target / Order Slot</th><th>Correct Match</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  function showSectionsSubView(sub) {
+    secState.subView = sub;
+    const ov = document.getElementById("secOverviewPanel");
+    const br = document.getElementById("secBrowserPanel");
+    const ex = document.getElementById("secExamPanel");
+    const exSetup = document.getElementById("secExamSetup");
+    const exAct = document.getElementById("secExamActive");
+
+    if (ov) ov.classList.toggle("hidden", sub !== "overview");
+    if (br) br.classList.toggle("hidden", sub !== "browser");
+    if (ex) ex.classList.toggle("hidden", sub !== "exam-setup" && sub !== "exam-active");
+    if (exSetup) exSetup.classList.toggle("hidden", sub !== "exam-setup");
+    if (exAct) exAct.classList.toggle("hidden", sub !== "exam-active");
+  }
+
+  function renderSectionsView() {
+    if (secState.subView === "browser") {
+      showSectionsSubView("browser");
+      renderSectionBrowser();
+    } else if (secState.subView === "exam-setup") {
+      showSectionsSubView("exam-setup");
+      updateSectionExamSetupSummary();
+    } else if (secState.subView === "exam-active" && secState.exam.active) {
+      showSectionsSubView("exam-active");
+      renderSectionExamQuestion();
+    } else {
+      showSectionsSubView("overview");
+      renderSectionOverview();
+    }
+  }
+
+  function renderSectionOverview() {
+    const total = ALL_BANK_QUESTIONS.length;
+    const mastered = ALL_BANK_QUESTIONS.filter((q) => secState.progress[q.id] === "correct").length;
+    const wrong = ALL_BANK_QUESTIONS.filter((q) => secState.progress[q.id] === "wrong").length;
+    const bookmarked = ALL_BANK_QUESTIONS.filter((q) => secState.bookmarks.has(q.id)).length;
+    const pctMastered = total ? Math.round((mastered / total) * 100) : 0;
+
+    const kpiEl = document.getElementById("secOverallKpis");
+    if (kpiEl) {
+      kpiEl.innerHTML = `
+        <div class="kpi-card">
+          <span class="kpi-label">Total Question Bank</span>
+          <strong class="kpi-value text-cisco">${total.toLocaleString()}</strong>
+          <span class="kpi-sub">${QUESTION_POOL.length.toLocaleString()} MCQs/Multi + ${DRAG_DROP_POOL.length} Drag &amp; Drops</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Questions Mastered</span>
+          <strong class="kpi-value text-green">${mastered.toLocaleString()}</strong>
+          <span class="kpi-sub">${pctMastered}% of full CCNA bank mastered</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Needs Review (Wrong)</span>
+          <strong class="kpi-value text-orange">${wrong.toLocaleString()}</strong>
+          <span class="kpi-sub">Filter by Wrong or drill weak areas</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Bookmarked Questions</span>
+          <strong class="kpi-value">${bookmarked.toLocaleString()}</strong>
+          <span class="kpi-sub">Saved locally for quick revision</span>
+        </div>
+      `;
+    }
+
+    const grid = document.getElementById("secCardsGrid");
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    if (secState.exam.active && !secState.exam.submitted) {
+      const ex = secState.exam;
+      const done = ex.questions.filter((q, i) => isAnswerCompleteFor(q, ex.answers[i])).length;
+      const resumeBar = document.createElement("div");
+      resumeBar.className = "sec-setup-summary";
+      resumeBar.style.gridColumn = "1 / -1";
+      resumeBar.style.marginBottom = "0";
+      resumeBar.style.display = "flex";
+      resumeBar.style.justifyContent = "space-between";
+      resumeBar.style.alignItems = "center";
+      resumeBar.style.flexWrap = "wrap";
+      resumeBar.style.gap = "10px";
+      resumeBar.innerHTML = `<span><strong>Paused Section Exam in Progress:</strong> ${escapeHtml(getDomainNameByCode(ex.sectionCode))} (${done}/${ex.questions.length} answered &bull; ${formatTime(ex.secondsRemaining)} left)</span><button type="button" class="btn btn-primary btn-sm" id="secResumeExamBtn">Resume Section Exam &rarr;</button>`;
+      resumeBar.querySelector("#secResumeExamBtn").addEventListener("click", () => {
+        ex.timerPaused = false;
+        showSectionsSubView("exam-active");
+        renderSectionExamQuestion();
+      });
+      grid.appendChild(resumeBar);
+    }
+
+    BLUEPRINT.forEach((bp) => {
+      const qs = ALL_BANK_QUESTIONS.filter((q) => q.sectionCode === bp.code);
+      const ddCount = qs.filter((q) => q.type === "drag-drop").length;
+      const multiCount = qs.filter((q) => q.type === "multi").length;
+      const mcqCount = qs.length - ddCount - multiCount;
+      const exCount = qs.filter((q) => Boolean(q.exhibit)).length;
+      const secMastered = qs.filter((q) => secState.progress[q.id] === "correct").length;
+      const secWrong = qs.filter((q) => secState.progress[q.id] === "wrong").length;
+      const secAttempted = secMastered + secWrong;
+      const pct = qs.length ? Math.round((secMastered / qs.length) * 100) : 0;
+
+      const card = document.createElement("article");
+      card.className = "sec-domain-card";
+      card.innerHTML = `
+        <div class="sec-card-top">
+          <span class="sec-code-pill">Domain ${escapeHtml(bp.code)} &bull; ${bp.weight}% Exam Weight</span>
+          <span class="sec-count-big">${qs.length} <span style="font-size:12px;color:#94a3b8;font-weight:600;">Qs</span></span>
+        </div>
+        <h2 class="sec-card-title">${escapeHtml(bp.name)}</h2>
+        <div class="sec-type-pills">
+          <span class="sec-mini-pill">MCQ: ${mcqCount}</span>
+          <span class="sec-mini-pill">Multi: ${multiCount}</span>
+          <span class="sec-mini-pill">D&amp;D: ${ddCount}</span>
+          <span class="sec-mini-pill">Exhibits: ${exCount}</span>
+        </div>
+        <div class="sec-mastery-box">
+          <div class="sec-mastery-row">
+            <span>Mastered: <strong class="text-green">${secMastered}</strong> / ${qs.length} (${pct}%)</span>
+            <span>${secWrong > 0 ? `<strong class="text-orange">${secWrong} wrong</strong>` : `${secAttempted} studied`}</span>
+          </div>
+          <div class="bp-bar-track"><div class="bp-bar-fill ${pct >= 80 ? "good" : ""}" style="width:${pct}%"></div></div>
+        </div>
+        <div class="sec-card-actions">
+          <button type="button" class="btn btn-primary btn-sm sec-take-btn">Take Section Exam</button>
+          <button type="button" class="btn btn-secondary btn-sm sec-browse-btn">Browse All (${qs.length})</button>
+        </div>
+      `;
+      card.querySelector(".sec-take-btn").addEventListener("click", () => openSectionExamSetup(bp.code));
+      card.querySelector(".sec-browse-btn").addEventListener("click", () => {
+        secState.sectionCode = bp.code;
+        secState.page = 1;
+        showSectionsSubView("browser");
+        renderSectionBrowser();
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function getFilteredSectionQuestions() {
+    const qText = (secState.search || "").trim().toLowerCase();
+    return ALL_BANK_QUESTIONS.filter((q) => {
+      if (secState.sectionCode !== "all" && q.sectionCode !== secState.sectionCode) return false;
+      if (secState.typeFilter === "mcq" && (q.type === "multi" || q.type === "drag-drop")) return false;
+      if (secState.typeFilter === "multi" && q.type !== "multi") return false;
+      if (secState.typeFilter === "drag-drop" && q.type !== "drag-drop") return false;
+      if (secState.typeFilter === "exhibit" && !q.exhibit) return false;
+      if (secState.sourceFilter === "custom" && !q.isCustom) return false;
+      if (secState.sourceFilter === "core" && q.isCustom) return false;
+      const st = secState.progress[q.id] || "unanswered";
+      if (secState.statusFilter === "unanswered" && st !== "unanswered") return false;
+      if (secState.statusFilter === "wrong" && st !== "wrong") return false;
+      if (secState.statusFilter === "correct" && st !== "correct") return false;
+      if (secState.statusFilter === "bookmarked" && !secState.bookmarks.has(q.id)) return false;
+
+      if (qText) {
+        const hay = [
+          q.id,
+          q.subtopic,
+          q.stem,
+          q.explanation,
+          q.exhibit?.title,
+          q.exhibit?.code,
+          q.exhibit?.content,
+          ...(q.options || []).map((o) => o.text),
+          ...(q.items || []).map((i) => i.label),
+          ...(q.targets || []).map((t) => t.label),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(qText)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderPaginationBar(containerId, totalItems, totalPages) {
+    const bar = document.getElementById(containerId);
+    if (!bar) return;
+    if (totalItems === 0) {
+      bar.innerHTML = "<span>No matching questions found.</span>";
+      return;
+    }
+    const startIdx = (secState.page - 1) * secState.pageSize + 1;
+    const endIdx = Math.min(totalItems, secState.page * secState.pageSize);
+    const pageOpts = [];
+    for (let p = 1; p <= totalPages; p++) {
+      pageOpts.push(`<option value="${p}"${p === secState.page ? " selected" : ""}>Page ${p} of ${totalPages}</option>`);
+    }
+    bar.innerHTML = `
+      <span>Showing <strong class="mono">${startIdx}–${endIdx}</strong> of <strong class="mono">${totalItems.toLocaleString()}</strong> matching questions</span>
+      <div class="sec-page-controls">
+        <button type="button" class="btn btn-secondary btn-sm sec-pg-prev" ${secState.page <= 1 ? "disabled" : ""}>&larr; Prev</button>
+        <select class="sec-select sec-pg-select" aria-label="Jump to page">${pageOpts.join("")}</select>
+        <button type="button" class="btn btn-secondary btn-sm sec-pg-next" ${secState.page >= totalPages ? "disabled" : ""}>Next &rarr;</button>
+      </div>
+    `;
+    bar.querySelector(".sec-pg-prev").addEventListener("click", () => {
+      if (secState.page > 1) {
+        secState.page--;
+        renderSectionBrowser();
+        document.getElementById("secBrowserPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+    bar.querySelector(".sec-pg-next").addEventListener("click", () => {
+      if (secState.page < totalPages) {
+        secState.page++;
+        renderSectionBrowser();
+        document.getElementById("secBrowserPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+    bar.querySelector(".sec-pg-select").addEventListener("change", (e) => {
+      secState.page = Number(e.target.value) || 1;
+      renderSectionBrowser();
+      document.getElementById("secBrowserPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function renderSectionBrowser() {
+    const titleEl = document.getElementById("secBrowserTitle");
+    if (titleEl) titleEl.textContent = getDomainNameByCode(secState.sectionCode);
+
+    const pillsEl = document.getElementById("secSwitchPills");
+    if (pillsEl) {
+      const pills = [
+        { code: "all", label: `All (${ALL_BANK_QUESTIONS.length.toLocaleString()})` },
+        ...BLUEPRINT.map((b) => ({
+          code: b.code,
+          label: `${b.code} (${ALL_BANK_QUESTIONS.filter((q) => q.sectionCode === b.code).length})`,
+        })),
+      ];
+      pillsEl.innerHTML = pills
+        .map(
+          (p) =>
+            `<button type="button" class="sec-pill-btn${secState.sectionCode === p.code ? " active" : ""}" data-seccode="${p.code}">${escapeHtml(p.label)}</button>`
+        )
+        .join("");
+      pillsEl.querySelectorAll(".sec-pill-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          secState.sectionCode = btn.dataset.seccode;
+          secState.page = 1;
+          renderSectionBrowser();
+        });
+      });
+    }
+
+    const filtered = getFilteredSectionQuestions();
+    const totalPages = Math.max(1, Math.ceil(filtered.length / secState.pageSize));
+    if (secState.page > totalPages) secState.page = totalPages;
+
+    const metaEl = document.getElementById("secBrowserMeta");
+    if (metaEl) {
+      const mCount = filtered.filter((q) => secState.progress[q.id] === "correct").length;
+      metaEl.textContent = `${filtered.length.toLocaleString()} matching questions • ${mCount.toLocaleString()} mastered • ${secState.studyDisplay === "review" ? "Answer Key Mode" : "Interactive Practice Mode"}`;
+    }
+
+    renderPaginationBar("secPaginationTop", filtered.length, totalPages);
+    renderPaginationBar("secPaginationBottom", filtered.length, totalPages);
+
+    const listEl = document.getElementById("secQuestionList");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="panel sec-empty-state"><strong>No questions match your current filters.</strong><p style="margin-top:6px;">Try clearing the search box or switching status/type filters back to All.</p></div>`;
+      return;
+    }
+
+    const start = (secState.page - 1) * secState.pageSize;
+    const pageItems = filtered.slice(start, start + secState.pageSize);
+
+    pageItems.forEach((q, i) => {
+      const globalNum = start + i + 1;
+      const isDd = q.type === "drag-drop";
+      const isMulti = q.type === "multi";
+      const chooseCount = isMulti ? q.chooseCount || (Array.isArray(q.correct) ? q.correct.length : 2) : 1;
+      const savedStatus = secState.progress[q.id] || null;
+      const isBookmarked = secState.bookmarks.has(q.id);
+      const isReview = secState.studyDisplay === "review";
+      const isRevealed = isReview || secState.browserRevealed.has(q.id);
+      const curAns = secState.browserAnswers[q.id];
+
+      const card = document.createElement("article");
+      card.className = `sec-q-card${savedStatus === "correct" ? " status-correct" : savedStatus === "wrong" ? " status-wrong" : ""}`;
+
+      // Header
+      const head = document.createElement("div");
+      head.className = "sec-q-head";
+      const typeLabel = isDd ? "Drag & Drop" : isMulti ? `Choose ${chooseCount}` : "Single-Choice";
+      const statusBadge =
+        savedStatus === "correct"
+          ? '<span class="sec-mini-pill" style="color:#86efac;border-color:rgba(34,197,94,0.4);">✓ Mastered</span>'
+          : savedStatus === "wrong"
+          ? '<span class="sec-mini-pill" style="color:#fca5a5;border-color:rgba(239,68,68,0.4);">✕ Needs Review</span>'
+          : "";
+      head.innerHTML = `
+        <div class="qa-badges">
+          <span class="q-badge">#${globalNum}</span>
+          <span class="domain-badge">${escapeHtml(q.sectionCode)}</span>
+          <span class="subtopic-badge">${escapeHtml(q.subtopic || "General")}</span>
+          <span class="type-badge">${typeLabel}</span>
+          ${statusBadge}
+        </div>
+        <span class="q-pool-id mono">${escapeHtml(q.id)}${q.isCustom ? " • Mock Bank" : ""}</span>
+      `;
+      card.appendChild(head);
+
+      // Exhibit
+      if (q.exhibit) {
+        const exDiv = document.createElement("div");
+        exDiv.className = "question-exhibit";
+        exDiv.style.marginBottom = "0";
+        exDiv.innerHTML = buildExhibitHtml(q.exhibit);
+        card.appendChild(exDiv);
+      }
+
+      // Stem
+      const stemEl = document.createElement("div");
+      stemEl.className = "question-stem";
+      stemEl.style.fontSize = "15px";
+      stemEl.style.margin = "0";
+      stemEl.textContent = q.stem;
+      card.appendChild(stemEl);
+
+      // Body: Options or Drag & Drop
+      const bodyWrap = document.createElement("div");
+      bodyWrap.className = "options-list";
+
+      if (isDd) {
+        if (isReview) {
+          bodyWrap.innerHTML = buildDragDropAnswerKeyHtml(q);
+        } else {
+          const board = buildInteractiveDragDropBoard(q, curAns, {
+            locked: isRevealed,
+            canReveal: isRevealed,
+            selectedItemId: secState.browserDdSelected[q.id] || null,
+            onSelectItem: (id) => {
+              secState.browserDdSelected[q.id] = id;
+              renderSectionBrowser();
+            },
+            onPlaceItem: (itemId, targetId) => {
+              secState.browserAnswers[q.id] = applyDdPlacement(secState.browserAnswers[q.id], itemId, targetId);
+              secState.browserDdSelected[q.id] = null;
+              renderSectionBrowser();
+            },
+            onRemoveTarget: (targetId) => {
+              const next = { ...(secState.browserAnswers[q.id] || {}) };
+              delete next[targetId];
+              secState.browserAnswers[q.id] = next;
+              renderSectionBrowser();
+            },
+            onReset: () => {
+              delete secState.browserAnswers[q.id];
+              delete secState.browserDdSelected[q.id];
+              renderSectionBrowser();
+            },
+          });
+          bodyWrap.appendChild(board);
+        }
+      } else if (isMulti) {
+        const selectedArr = Array.isArray(curAns) ? curAns : [];
+        const correctSet = new Set(Array.isArray(q.correct) ? q.correct : []);
+        if (!isReview) {
+          const hintBar = document.createElement("div");
+          hintBar.className = "multi-hint-bar";
+          hintBar.innerHTML = `<span>Select <strong>${chooseCount}</strong> answers, then click Check Answer.</span><span class="mono">${selectedArr.length} / ${chooseCount} selected</span>`;
+          bodyWrap.appendChild(hintBar);
+        }
+        q.options.forEach((opt) => {
+          const isSelected = selectedArr.includes(opt.key);
+          const isCorrectOpt = correctSet.has(opt.key);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          let cls = "option-card";
+          if (isSelected) cls += " selected";
+          if (isRevealed && isCorrectOpt) cls += " correct-reveal";
+          else if (isRevealed && isSelected && !isCorrectOpt) cls += " wrong-reveal";
+          btn.className = cls;
+          let tag = "";
+          if (isRevealed && isCorrectOpt) tag = '<span class="option-selected-tag" style="color:#86efac;background:rgba(34,197,94,0.2)">Correct</span>';
+          else if (isRevealed && isSelected && !isCorrectOpt) tag = '<span class="option-selected-tag" style="color:#fca5a5;background:rgba(239,68,68,0.2)">Your Pick</span>';
+          btn.innerHTML = `
+            <span class="checkbox-outer">${isSelected || (isRevealed && isCorrectOpt) ? "✓" : ""}</span>
+            <span class="option-letter">${opt.key}.</span>
+            <span class="option-text">${escapeHtml(opt.text)}</span>
+            ${tag}
+          `;
+          btn.addEventListener("click", () => {
+            if (isReview) return;
+            const next = selectedArr.slice();
+            const idx = next.indexOf(opt.key);
+            if (idx >= 0) next.splice(idx, 1);
+            else if (next.length < chooseCount) next.push(opt.key);
+            else {
+              showToast(`Choose only ${chooseCount} options — uncheck one first.`);
+              return;
+            }
+            secState.browserAnswers[q.id] = next;
+            secState.browserRevealed.delete(q.id);
+            renderSectionBrowser();
+          });
+          bodyWrap.appendChild(btn);
+        });
+      } else {
+        q.options.forEach((opt) => {
+          const isSelected = curAns === opt.key;
+          const isCorrectOpt = opt.key === q.correct;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          let cls = "option-card";
+          if (isSelected) cls += " selected";
+          if (isRevealed && isCorrectOpt) cls += " correct-reveal";
+          else if (isRevealed && isSelected && !isCorrectOpt) cls += " wrong-reveal";
+          btn.className = cls;
+          let tag = "";
+          if (isRevealed && isCorrectOpt) tag = '<span class="option-selected-tag" style="color:#86efac;background:rgba(34,197,94,0.2)">Correct</span>';
+          else if (isRevealed && isSelected && !isCorrectOpt) tag = '<span class="option-selected-tag" style="color:#fca5a5;background:rgba(239,68,68,0.2)">Your Pick</span>';
+          btn.innerHTML = `
+            <span class="radio-outer"><span class="radio-inner"></span></span>
+            <span class="option-letter">${opt.key}.</span>
+            <span class="option-text">${escapeHtml(opt.text)}</span>
+            ${tag}
+          `;
+          btn.addEventListener("click", () => {
+            if (isReview) return;
+            secState.browserAnswers[q.id] = opt.key;
+            secState.browserRevealed.add(q.id);
+            recordBankMastery(q.id, opt.key === q.correct);
+            renderSectionBrowser();
+          });
+          bodyWrap.appendChild(btn);
+        });
+      }
+      card.appendChild(bodyWrap);
+
+      // Footer actions
+      const foot = document.createElement("div");
+      foot.className = "sec-q-foot";
+      const leftAct = document.createElement("div");
+      leftAct.className = "sec-header-actions";
+
+      if (!isReview) {
+        if ((isMulti || isDd) && !isRevealed) {
+          const checkBtn = document.createElement("button");
+          checkBtn.type = "button";
+          checkBtn.className = "btn btn-primary btn-sm";
+          checkBtn.textContent = "Check Answer";
+          checkBtn.addEventListener("click", () => {
+            if (!isAnswerCompleteFor(q, secState.browserAnswers[q.id])) {
+              showToast(isDd ? "Place all drag-and-drop slots first (or click Reveal Answer)." : `Select ${chooseCount} options first.`);
+              return;
+            }
+            const ok = evaluateAnswerFor(q, secState.browserAnswers[q.id]);
+            secState.browserRevealed.add(q.id);
+            recordBankMastery(q.id, ok);
+            renderSectionBrowser();
+          });
+          leftAct.appendChild(checkBtn);
+        }
+
+        const revBtn = document.createElement("button");
+        revBtn.type = "button";
+        revBtn.className = "btn btn-secondary btn-sm";
+        revBtn.textContent = isRevealed ? "Hide Answer" : "Reveal Answer";
+        revBtn.addEventListener("click", () => {
+          if (secState.browserRevealed.has(q.id)) secState.browserRevealed.delete(q.id);
+          else secState.browserRevealed.add(q.id);
+          renderSectionBrowser();
+        });
+        leftAct.appendChild(revBtn);
+
+        if (curAns !== undefined) {
+          const tryBtn = document.createElement("button");
+          tryBtn.type = "button";
+          tryBtn.className = "btn btn-secondary btn-sm";
+          tryBtn.textContent = "Try Again";
+          tryBtn.addEventListener("click", () => {
+            delete secState.browserAnswers[q.id];
+            secState.browserRevealed.delete(q.id);
+            renderSectionBrowser();
+          });
+          leftAct.appendChild(tryBtn);
+        }
+      }
+
+      const bmBtn = document.createElement("button");
+      bmBtn.type = "button";
+      bmBtn.className = `btn btn-secondary btn-sm sec-bookmark-btn${isBookmarked ? " active" : ""}`;
+      bmBtn.textContent = isBookmarked ? "★ Bookmarked" : "☆ Bookmark";
+      bmBtn.addEventListener("click", () => {
+        if (secState.bookmarks.has(q.id)) secState.bookmarks.delete(q.id);
+        else secState.bookmarks.add(q.id);
+        persistBankBookmarks();
+        renderSectionBrowser();
+      });
+
+      foot.appendChild(leftAct);
+      foot.appendChild(bmBtn);
+      card.appendChild(foot);
+
+      // Explanation
+      if (isRevealed) {
+        const exp = document.createElement("div");
+        exp.className = "explanation-box";
+        exp.style.marginTop = "0";
+        if (isDd) {
+          exp.innerHTML = `<strong>Drag &amp; Drop Explanation:</strong> ${escapeHtml(q.explanation)}`;
+        } else if (isMulti) {
+          const ansLabel = Array.isArray(q.correct) ? q.correct.join(", ") : q.correct;
+          exp.innerHTML = `<strong>Correct Answers: ${escapeHtml(ansLabel)}</strong> &mdash; ${escapeHtml(q.explanation)}`;
+        } else {
+          exp.innerHTML = `<strong>Correct Answer: ${escapeHtml(q.correct)}</strong> &mdash; ${escapeHtml(q.explanation)}`;
+        }
+        card.appendChild(exp);
+      }
+
+      listEl.appendChild(card);
+    });
+  }
+
+  // ---------- DEDICATED PER-SECTION EXAM LAUNCHER & RUNNER ----------
+  function populateSectionExamDropdown() {
+    const sel = document.getElementById("secExamDomainSelect");
+    if (!sel) return;
+    const opts = [
+      ...BLUEPRINT.map((b) => {
+        const cnt = ALL_BANK_QUESTIONS.filter((q) => q.sectionCode === b.code).length;
+        return `<option value="${b.code}">${escapeHtml(b.name)} (${cnt} Qs)</option>`;
+      }),
+      `<option value="all">All 6 CCNA Sections Combined (${ALL_BANK_QUESTIONS.length.toLocaleString()} Qs)</option>`,
+    ];
+    sel.innerHTML = opts.join("");
+  }
+
+  function getSectionExamCandidatePool(domainCode, subset) {
+    return ALL_BANK_QUESTIONS.filter((q) => {
+      if (domainCode !== "all" && q.sectionCode !== domainCode) return false;
+      if (subset === "custom" && !q.isCustom) return false;
+      if (subset === "unmastered" && secState.progress[q.id] === "correct") return false;
+      if (subset === "bookmarked" && !secState.bookmarks.has(q.id)) return false;
+      if (subset === "drag-drop" && q.type !== "drag-drop") return false;
+      if (subset === "exhibit" && !q.exhibit) return false;
+      return true;
+    });
+  }
+
+  function openSectionExamSetup(defaultDomainCode) {
+    populateSectionExamDropdown();
+    const sel = document.getElementById("secExamDomainSelect");
+    if (sel && defaultDomainCode) sel.value = defaultDomainCode;
+    showSectionsSubView("exam-setup");
+    updateSectionExamSetupSummary();
+  }
+
+  function updateSectionExamSetupSummary() {
+    const domain = document.getElementById("secExamDomainSelect")?.value || "1.0";
+    const countVal = document.getElementById("secExamCountSelect")?.value || "50";
+    const subset = document.getElementById("secExamSubsetSelect")?.value || "all";
+    const mode = document.getElementById("secExamModeSelect")?.value || "exam";
+
+    const pool = getSectionExamCandidatePool(domain, subset);
+    const actualCount = countVal === "all" ? pool.length : Math.min(Number(countVal) || 50, pool.length);
+    const estMins = Math.max(5, Math.round(actualCount * 1.2));
+    const sumEl = document.getElementById("secExamSetupSummary");
+    const launchBtn = document.getElementById("secExamLaunchBtn");
+
+    if (sumEl) {
+      if (pool.length === 0) {
+        sumEl.innerHTML = `<strong style="color:#fca5a5;">0 questions match this filter.</strong> Choose a different filter (e.g. "All Questions in Section") to start.`;
+      } else {
+        const ddInPool = pool.filter((q) => q.type === "drag-drop").length;
+        sumEl.innerHTML = `<strong>Ready to launch:</strong> Drawing <strong>${actualCount}</strong> randomized questions (out of ${pool.length.toLocaleString()} matching in <strong>${escapeHtml(getDomainNameByCode(domain))}</strong>, incl. up to ${ddInPool} Drag &amp; Drops) &bull; Timer: <strong>${estMins} min</strong> &bull; Mode: <strong>${mode === "exam" ? "Strict Exam" : "Study"}</strong>.`;
+      }
+    }
+    if (launchBtn) launchBtn.disabled = pool.length === 0;
+  }
+
+  function startSectionExam() {
+    const domain = document.getElementById("secExamDomainSelect")?.value || "1.0";
+    const countVal = document.getElementById("secExamCountSelect")?.value || "50";
+    const subset = document.getElementById("secExamSubsetSelect")?.value || "all";
+    const mode = document.getElementById("secExamModeSelect")?.value || "exam";
+
+    const pool = getSectionExamCandidatePool(domain, subset);
+    if (pool.length === 0) {
+      showToast("No questions match your selected filter.");
+      return;
+    }
+    const want = countVal === "all" ? pool.length : Math.min(Number(countVal) || 50, pool.length);
+    const picked = pickDiverseFromBucket(pool, want).map((q, idx) => ({
+      ...q,
+      secNum: idx + 1,
+      shuffledItems: q.type === "drag-drop" ? shuffleCopy(q.items) : undefined,
+    }));
+
+    const ex = secState.exam;
+    ex.active = true;
+    ex.sectionCode = domain;
+    ex.mode = mode;
+    ex.questions = picked;
+    ex.currentIdx = 0;
+    ex.answers = {};
+    ex.flagged = new Set();
+    ex.submitted = false;
+    ex.showExplanation = false;
+    ex.ddSelectedItemId = null;
+    ex.gridFilter = "all";
+    ex.secondsRemaining = Math.max(300, Math.round(picked.length * 72)); // 1.2 min per question
+    ex.timerPaused = false;
+
+    const resultsEl = document.getElementById("secExamResults");
+    if (resultsEl) resultsEl.classList.add("hidden");
+    const submitBtn = document.getElementById("secExamSubmitBtn");
+    if (submitBtn) submitBtn.disabled = false;
+
+    showSectionsSubView("exam-active");
+    renderSectionExamQuestion();
+    showToast(`Started ${getDomainNameByCode(domain)} Exam (${picked.length} questions)!`);
+  }
+
+  function renderSectionExamGrid() {
+    const grid = document.getElementById("secExamGrid");
+    if (!grid) return;
+    const ex = secState.exam;
+    grid.innerHTML = "";
+    const activeNum = ex.questions[ex.currentIdx]?.secNum;
+
+    ex.questions.forEach((q, idx) => {
+      const answered = isAnswerCompleteFor(q, ex.answers[idx]);
+      const flagged = ex.flagged.has(idx);
+      const isWrong = ex.submitted && !evaluateAnswerFor(q, ex.answers[idx]);
+
+      if (ex.gridFilter === "unanswered" && answered) return;
+      if (ex.gridFilter === "flagged" && !flagged) return;
+      if (ex.gridFilter === "wrong" && !isWrong) return;
+
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "q-cell";
+      if (q.type === "drag-drop") cell.classList.add("is-dd");
+      if (answered) cell.classList.add("answered");
+      if (flagged) cell.classList.add("flagged");
+      if (isWrong) {
+        cell.classList.remove("answered");
+        cell.classList.add("wrong-graded");
+      }
+      if (q.secNum === activeNum) cell.classList.add("current");
+      cell.textContent = q.secNum;
+      cell.title = `Q${q.secNum} — ${q.subtopic || q.section}`;
+      cell.addEventListener("click", () => {
+        ex.currentIdx = idx;
+        ex.showExplanation = false;
+        ex.ddSelectedItemId = null;
+        renderSectionExamQuestion();
+      });
+      grid.appendChild(cell);
+    });
+  }
+
+  function renderSectionExamQuestion() {
+    const ex = secState.exam;
+    const q = ex.questions[ex.currentIdx];
+    if (!q) return;
+
+    const isDd = q.type === "drag-drop";
+    const isMulti = q.type === "multi";
+    const chooseCount = isMulti ? q.chooseCount || (Array.isArray(q.correct) ? q.correct.length : 2) : 1;
+    const curAns = ex.answers[ex.currentIdx];
+    const answeredCount = ex.questions.filter((item, i) => isAnswerCompleteFor(item, ex.answers[i])).length;
+    const pctPos = Math.round(((ex.currentIdx + 1) / ex.questions.length) * 100);
+    const canReveal = ex.submitted || (ex.mode === "study" && ex.showExplanation);
+
+    document.getElementById("secExamRunTitle").textContent = `${getDomainNameByCode(ex.sectionCode)} — Section Exam`;
+    const modeBadge = document.getElementById("secExamModeBadge");
+    if (modeBadge) modeBadge.textContent = ex.submitted ? "GRADED" : ex.mode === "study" ? "STUDY MODE" : "STRICT EXAM";
+    document.getElementById("secExamProgressMeta").textContent = `Question ${q.secNum} of ${ex.questions.length} • ${answeredCount} Answered • ${ex.flagged.size} Flagged`;
+    document.getElementById("secExamProgressFill").style.width = `${pctPos}%`;
+    document.getElementById("secExamTimerDisplay").textContent = formatTime(ex.secondsRemaining);
+    document.getElementById("secExamPauseTimerBtn")?.classList.toggle("paused", ex.timerPaused);
+
+    document.getElementById("secExamQBadge").textContent = `Q${q.secNum}`;
+    document.getElementById("secExamDomainBadge").textContent = q.section;
+    document.getElementById("secExamSubtopicBadge").textContent = q.subtopic || "General";
+    document.getElementById("secExamPoolId").textContent = `Pool ID: ${q.id}`;
+
+    const typeBadge = document.getElementById("secExamTypeBadge");
+    if (isDd) {
+      typeBadge.textContent = "Drag & Drop";
+      typeBadge.classList.remove("hidden");
+    } else if (isMulti) {
+      typeBadge.textContent = `Choose ${chooseCount}`;
+      typeBadge.classList.remove("hidden");
+    } else {
+      typeBadge.classList.add("hidden");
+    }
+    document.getElementById("secExamFlaggedBadge").classList.toggle("hidden", !ex.flagged.has(ex.currentIdx));
+
+    const exBox = document.getElementById("secExamExhibit");
+    if (q.exhibit) {
+      exBox.classList.remove("hidden");
+      exBox.innerHTML = buildExhibitHtml(q.exhibit);
+    } else {
+      exBox.classList.add("hidden");
+      exBox.innerHTML = "";
+    }
+
+    document.getElementById("secExamStem").textContent = q.stem;
+
+    const optsEl = document.getElementById("secExamOptions");
+    optsEl.innerHTML = "";
+
+    if (isDd) {
+      optsEl.appendChild(
+        buildInteractiveDragDropBoard(q, curAns, {
+          locked: ex.submitted,
+          canReveal,
+          selectedItemId: ex.ddSelectedItemId,
+          onSelectItem: (id) => {
+            ex.ddSelectedItemId = id;
+            renderSectionExamQuestion();
+          },
+          onPlaceItem: (itemId, targetId) => {
+            ex.answers[ex.currentIdx] = applyDdPlacement(ex.answers[ex.currentIdx], itemId, targetId);
+            ex.ddSelectedItemId = null;
+            renderSectionExamQuestion();
+          },
+          onRemoveTarget: (targetId) => {
+            const next = { ...(ex.answers[ex.currentIdx] || {}) };
+            delete next[targetId];
+            if (Object.keys(next).length === 0) delete ex.answers[ex.currentIdx];
+            else ex.answers[ex.currentIdx] = next;
+            ex.ddSelectedItemId = null;
+            renderSectionExamQuestion();
+          },
+          onReset: () => {
+            delete ex.answers[ex.currentIdx];
+            ex.ddSelectedItemId = null;
+            renderSectionExamQuestion();
+          },
+        })
+      );
+    } else if (isMulti) {
+      const selectedArr = Array.isArray(curAns) ? curAns : [];
+      const correctSet = new Set(Array.isArray(q.correct) ? q.correct : []);
+      const hintBar = document.createElement("div");
+      hintBar.className = "multi-hint-bar";
+      hintBar.innerHTML = `<span>Select exactly <strong>${chooseCount}</strong> answers.</span><span class="mono">${selectedArr.length} / ${chooseCount} selected</span>`;
+      optsEl.appendChild(hintBar);
+
+      q.options.forEach((opt) => {
+        const isSelected = selectedArr.includes(opt.key);
+        const isCorrectOpt = correctSet.has(opt.key);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        let cls = "option-card";
+        if (isSelected) cls += " selected";
+        if (canReveal && isCorrectOpt) cls += " correct-reveal";
+        else if (canReveal && isSelected && !isCorrectOpt) cls += " wrong-reveal";
+        btn.className = cls;
+        let tag = "";
+        if (canReveal && isCorrectOpt) tag = '<span class="option-selected-tag" style="color:#86efac;background:rgba(34,197,94,0.2)">Correct</span>';
+        else if (canReveal && isSelected && !isCorrectOpt) tag = '<span class="option-selected-tag" style="color:#fca5a5;background:rgba(239,68,68,0.2)">Your Pick</span>';
+        else if (isSelected) tag = '<span class="option-selected-tag">Selected</span>';
+        btn.innerHTML = `
+          <span class="checkbox-outer">${isSelected || (canReveal && isCorrectOpt) ? "✓" : ""}</span>
+          <span class="option-letter">${opt.key}.</span>
+          <span class="option-text">${escapeHtml(opt.text)}</span>
+          ${tag}
+        `;
+        btn.addEventListener("click", () => {
+          if (ex.submitted) return;
+          const next = selectedArr.slice();
+          const idx = next.indexOf(opt.key);
+          if (idx >= 0) next.splice(idx, 1);
+          else if (next.length < chooseCount) next.push(opt.key);
+          else {
+            showToast(`Choose only ${chooseCount} options — uncheck one first.`);
+            return;
+          }
+          if (next.length === 0) delete ex.answers[ex.currentIdx];
+          else ex.answers[ex.currentIdx] = next;
+          renderSectionExamQuestion();
+        });
+        optsEl.appendChild(btn);
+      });
+    } else {
+      q.options.forEach((opt) => {
+        const isSelected = curAns === opt.key;
+        const isCorrectOpt = opt.key === q.correct;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        let cls = "option-card";
+        if (isSelected) cls += " selected";
+        if (canReveal && isCorrectOpt) cls += " correct-reveal";
+        else if (canReveal && isSelected && !isCorrectOpt) cls += " wrong-reveal";
+        btn.className = cls;
+        let tag = "";
+        if (canReveal && isCorrectOpt) tag = '<span class="option-selected-tag" style="color:#86efac;background:rgba(34,197,94,0.2)">Correct</span>';
+        else if (canReveal && isSelected && !isCorrectOpt) tag = '<span class="option-selected-tag" style="color:#fca5a5;background:rgba(239,68,68,0.2)">Your Pick</span>';
+        else if (isSelected) tag = '<span class="option-selected-tag">Selected</span>';
+        btn.innerHTML = `
+          <span class="radio-outer"><span class="radio-inner"></span></span>
+          <span class="option-letter">${opt.key}.</span>
+          <span class="option-text">${escapeHtml(opt.text)}</span>
+          ${tag}
+        `;
+        btn.addEventListener("click", () => {
+          if (ex.submitted) return;
+          ex.answers[ex.currentIdx] = opt.key;
+          renderSectionExamQuestion();
+        });
+        optsEl.appendChild(btn);
+      });
+    }
+
+    const flagBtn = document.getElementById("secExamFlagBtn");
+    flagBtn.classList.toggle("active", ex.flagged.has(ex.currentIdx));
+    flagBtn.querySelector("span").textContent = ex.flagged.has(ex.currentIdx) ? "Flagged for Review" : "Mark for Review";
+
+    const bmBtn = document.getElementById("secExamBookmarkBtn");
+    const isBm = secState.bookmarks.has(q.id);
+    bmBtn.classList.toggle("active", isBm);
+    bmBtn.classList.add("sec-bookmark-btn");
+    bmBtn.querySelector("span").textContent = isBm ? "★ Bookmarked" : "☆ Bookmark";
+
+    document.getElementById("secExamPrevBtn").disabled = ex.currentIdx === 0;
+    document.getElementById("secExamNextBtn").disabled = ex.currentIdx === ex.questions.length - 1;
+
+    const allowExplain = ex.mode === "study" || ex.submitted;
+    const explainBtn = document.getElementById("secExamExplainBtn");
+    const explainBox = document.getElementById("secExamExplanation");
+    explainBtn.classList.toggle("hidden", !allowExplain);
+    const shouldShowExp = allowExplain && (ex.submitted || ex.showExplanation);
+    explainBox.classList.toggle("hidden", !shouldShowExp);
+    explainBtn.querySelector("span").textContent = shouldShowExp ? "Hide Answer Explanation" : "Show Answer Explanation";
+    if (isDd) {
+      explainBox.innerHTML = `<strong>Drag &amp; Drop Explanation:</strong> ${escapeHtml(q.explanation)}`;
+    } else if (isMulti) {
+      const ansLabel = Array.isArray(q.correct) ? q.correct.join(", ") : q.correct;
+      explainBox.innerHTML = `<strong>Correct Answers: ${escapeHtml(ansLabel)}</strong> &mdash; ${escapeHtml(q.explanation)}`;
+    } else {
+      explainBox.innerHTML = `<strong>Correct Answer: ${escapeHtml(q.correct)}</strong> &mdash; ${escapeHtml(q.explanation)}`;
+    }
+
+    renderSectionExamGrid();
+  }
+
+  function submitSectionExam() {
+    const ex = secState.exam;
+    if (!ex.active || ex.submitted) return;
+    ex.submitted = true;
+    ex.timerPaused = true;
+
+    let correctCount = 0;
+    const wrongBySub = new Map();
+    let mcqTotal = 0, mcqRight = 0, multiTotal = 0, multiRight = 0, ddTotal = 0, ddRight = 0;
+
+    ex.questions.forEach((q, idx) => {
+      const ok = evaluateAnswerFor(q, ex.answers[idx]);
+      if (ok) correctCount++;
+      else {
+        const sub = q.subtopic || "General";
+        wrongBySub.set(sub, (wrongBySub.get(sub) || 0) + 1);
+      }
+      if (isAnswerCompleteFor(q, ex.answers[idx]) || ex.submitted) {
+        recordBankMastery(q.id, ok);
+      }
+      if (q.type === "drag-drop") {
+        ddTotal++;
+        if (ok) ddRight++;
+      } else if (q.type === "multi") {
+        multiTotal++;
+        if (ok) multiRight++;
+      } else {
+        mcqTotal++;
+        if (ok) mcqRight++;
+      }
+    });
+
+    const total = ex.questions.length;
+    const pct = total ? Math.round((correctCount / total) * 100) : 0;
+    const scaled = Math.round(300 + (correctCount / Math.max(1, total)) * 700);
+    const passed = scaled >= 825;
+
+    const topWeak = [...wrongBySub.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+
+    const submitBtn = document.getElementById("secExamSubmitBtn");
+    if (submitBtn) submitBtn.disabled = true;
+
+    const resultsEl = document.getElementById("secExamResults");
+    if (resultsEl) {
+      resultsEl.classList.remove("hidden");
+      resultsEl.innerHTML = `
+        <div class="sec-top-bar" style="margin-bottom:10px;">
+          <div>
+            <span class="domain-badge" style="${passed ? "background:rgba(34,197,94,0.2);color:#86efac;border-color:rgba(34,197,94,0.4);" : "background:rgba(249,115,22,0.2);color:#fdba74;border-color:rgba(249,115,22,0.4);"}">${passed ? "PASSING SCORE (≥825)" : "NEEDS MORE REVIEW (<825)"}</span>
+            <h2 class="card-h2" style="margin-top:6px;">${escapeHtml(getDomainNameByCode(ex.sectionCode))} — Exam Result</h2>
+          </div>
+          <div style="text-align:right;">
+            <strong class="mono ${passed ? "text-green" : "text-orange"}" style="font-size:26px;">${scaled} / 1000</strong>
+            <div class="page-sub">${correctCount} / ${total} Correct (${pct}%)</div>
+          </div>
+        </div>
+        <div class="sec-type-pills" style="margin-bottom:10px;">
+          <span class="sec-mini-pill">Single-Choice: ${mcqRight}/${mcqTotal}</span>
+          <span class="sec-mini-pill">Multi-Select: ${multiRight}/${multiTotal}</span>
+          <span class="sec-mini-pill">Drag &amp; Drop: ${ddRight}/${ddTotal}</span>
+        </div>
+        ${
+          topWeak.length > 0
+            ? `<div style="font-size:12.5px;color:#cbd5e1;"><strong>Topics to Review:</strong> ${topWeak
+                .map(([sub, cnt]) => `${escapeHtml(sub)} (${cnt} missed)`)
+                .join(" &bull; ")}</div>`
+            : `<div style="font-size:13px;color:#86efac;"><strong>Perfect score!</strong> Every question in this section exam was answered correctly.</div>`
+        }
+        <div class="sec-results-actions">
+          ${
+            correctCount < total
+              ? '<button type="button" class="btn btn-primary btn-sm" id="secResWrongBtn">Review Missed Questions</button>'
+              : ""
+          }
+          <button type="button" class="btn btn-secondary btn-sm" id="secResRetakeBtn">Configure New Section Exam</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="secResBackBtn">Back to All 6 Sections</button>
+        </div>
+      `;
+
+      resultsEl.querySelector("#secResWrongBtn")?.addEventListener("click", () => {
+        ex.gridFilter = "wrong";
+        document.querySelectorAll("#secExamGridFilters .filter-chip").forEach((c) => {
+          c.classList.toggle("active", c.dataset.secgrid === "wrong");
+        });
+        document.getElementById("secExamGridDrawer")?.classList.remove("hidden");
+        const firstWrong = ex.questions.findIndex((q, i) => !evaluateAnswerFor(q, ex.answers[i]));
+        if (firstWrong >= 0) ex.currentIdx = firstWrong;
+        renderSectionExamQuestion();
+      });
+      resultsEl.querySelector("#secResRetakeBtn")?.addEventListener("click", () => openSectionExamSetup(ex.sectionCode));
+      resultsEl.querySelector("#secResBackBtn")?.addEventListener("click", () => {
+        ex.active = false;
+        showSectionsSubView("overview");
+        renderSectionOverview();
+      });
+    }
+
+    renderSectionExamQuestion();
+    showToast(`Section Exam Graded: ${correctCount}/${total} (${pct}%) — Scaled ${scaled}/1000`);
+  }
+
+  // Event Bindings for CCNA Sections View
+  document.getElementById("secBrowseAllBtn")?.addEventListener("click", () => {
+    secState.sectionCode = "all";
+    secState.page = 1;
+    showSectionsSubView("browser");
+    renderSectionBrowser();
+  });
+  document.getElementById("secQuickExamBtn")?.addEventListener("click", () => openSectionExamSetup("1.0"));
+  document.getElementById("secBackToOverviewBtn")?.addEventListener("click", () => {
+    showSectionsSubView("overview");
+    renderSectionOverview();
+  });
+  document.getElementById("secBrowserStartExamBtn")?.addEventListener("click", () => openSectionExamSetup(secState.sectionCode));
+  document.getElementById("secResetProgressBtn")?.addEventListener("click", () => {
+    const scope = secState.sectionCode;
+    ALL_BANK_QUESTIONS.forEach((q) => {
+      if (scope === "all" || q.sectionCode === scope) {
+        delete secState.progress[q.id];
+        delete secState.browserAnswers[q.id];
+        secState.browserRevealed.delete(q.id);
+      }
+    });
+    saveBankProgress(secState.progress);
+    renderSectionBrowser();
+    showToast(`Reset saved practice progress for ${getDomainNameByCode(scope)}.`);
+  });
+
+  let secSearchTimer = null;
+  document.getElementById("secSearchInput")?.addEventListener("input", (e) => {
+    clearTimeout(secSearchTimer);
+    secSearchTimer = setTimeout(() => {
+      secState.search = e.target.value;
+      secState.page = 1;
+      renderSectionBrowser();
+    }, 180);
+  });
+  document.getElementById("secTypeFilter")?.addEventListener("change", (e) => {
+    secState.typeFilter = e.target.value;
+    secState.page = 1;
+    renderSectionBrowser();
+  });
+  document.getElementById("secSourceFilter")?.addEventListener("change", (e) => {
+    secState.sourceFilter = e.target.value;
+    secState.page = 1;
+    renderSectionBrowser();
+  });
+  document.getElementById("secStatusFilter")?.addEventListener("change", (e) => {
+    secState.statusFilter = e.target.value;
+    secState.page = 1;
+    renderSectionBrowser();
+  });
+  document.getElementById("secPageSizeSelect")?.addEventListener("change", (e) => {
+    secState.pageSize = Number(e.target.value) || 20;
+    secState.page = 1;
+    renderSectionBrowser();
+  });
+  document.querySelectorAll(".sec-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      secState.studyDisplay = btn.dataset.secmode;
+      document.querySelectorAll(".sec-mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      renderSectionBrowser();
+    });
+  });
+
+  // Setup & Exam Runner Controls
+  ["secExamDomainSelect", "secExamCountSelect", "secExamSubsetSelect", "secExamModeSelect"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("change", updateSectionExamSetupSummary);
+  });
+  document.getElementById("secExamCancelBtn")?.addEventListener("click", () => {
+    showSectionsSubView("overview");
+    renderSectionOverview();
+  });
+  document.getElementById("secExamCancelBtn2")?.addEventListener("click", () => {
+    showSectionsSubView("overview");
+    renderSectionOverview();
+  });
+  document.getElementById("secExamLaunchBtn")?.addEventListener("click", startSectionExam);
+  document.getElementById("secExamExitBtn")?.addEventListener("click", () => {
+    secState.exam.timerPaused = true;
+    showSectionsSubView("overview");
+    renderSectionOverview();
+  });
+  document.getElementById("secExamSubmitBtn")?.addEventListener("click", submitSectionExam);
+  document.getElementById("secExamPauseTimerBtn")?.addEventListener("click", () => {
+    if (secState.exam.submitted) return;
+    secState.exam.timerPaused = !secState.exam.timerPaused;
+    document.getElementById("secExamPauseTimerBtn")?.classList.toggle("paused", secState.exam.timerPaused);
+    showToast(secState.exam.timerPaused ? "Section exam timer paused." : "Section exam timer resumed.");
+  });
+  document.getElementById("secExamGridToggleBtn")?.addEventListener("click", () => {
+    const drawer = document.getElementById("secExamGridDrawer");
+    const isHidden = drawer.classList.toggle("hidden");
+    document.getElementById("secExamGridToggleBtn").textContent = isHidden ? "Question Grid ▾" : "Question Grid ▴";
+  });
+  document.getElementById("secExamGridFilters")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".filter-chip");
+    if (!btn) return;
+    document.querySelectorAll("#secExamGridFilters .filter-chip").forEach((c) => c.classList.remove("active"));
+    btn.classList.add("active");
+    secState.exam.gridFilter = btn.dataset.secgrid;
+    renderSectionExamGrid();
+  });
+  document.getElementById("secExamPrevBtn")?.addEventListener("click", () => {
+    if (secState.exam.currentIdx > 0) {
+      secState.exam.currentIdx--;
+      secState.exam.showExplanation = false;
+      secState.exam.ddSelectedItemId = null;
+      renderSectionExamQuestion();
+    }
+  });
+  document.getElementById("secExamNextBtn")?.addEventListener("click", () => {
+    if (secState.exam.currentIdx < secState.exam.questions.length - 1) {
+      secState.exam.currentIdx++;
+      secState.exam.showExplanation = false;
+      secState.exam.ddSelectedItemId = null;
+      renderSectionExamQuestion();
+    }
+  });
+  document.getElementById("secExamFlagBtn")?.addEventListener("click", () => {
+    const idx = secState.exam.currentIdx;
+    if (secState.exam.flagged.has(idx)) secState.exam.flagged.delete(idx);
+    else secState.exam.flagged.add(idx);
+    renderSectionExamQuestion();
+  });
+  document.getElementById("secExamBookmarkBtn")?.addEventListener("click", () => {
+    const q = secState.exam.questions[secState.exam.currentIdx];
+    if (!q) return;
+    if (secState.bookmarks.has(q.id)) secState.bookmarks.delete(q.id);
+    else secState.bookmarks.add(q.id);
+    persistBankBookmarks();
+    renderSectionExamQuestion();
+  });
+  document.getElementById("secExamExplainBtn")?.addEventListener("click", () => {
+    secState.exam.showExplanation = !secState.exam.showExplanation;
+    renderSectionExamQuestion();
+  });
+
+  // Independent Section Exam Countdown (ticks only while viewing active section exam)
+  setInterval(() => {
+    const ex = secState.exam;
+    if (
+      state.activeView === "sections" &&
+      secState.subView === "exam-active" &&
+      ex.active &&
+      !ex.submitted &&
+      !ex.timerPaused &&
+      ex.secondsRemaining > 0
+    ) {
+      ex.secondsRemaining -= 1;
+      const tEl = document.getElementById("secExamTimerDisplay");
+      if (tEl) tEl.textContent = formatTime(ex.secondsRemaining);
+      if (ex.secondsRemaining === 0) {
+        submitSectionExam();
+      }
+    }
+  }, 1000);
 
   // Boot Exam -> Part 1: Lab 1 of 6 (Cisco Packet Tracer)
   startNewExam(true);

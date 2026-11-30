@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CCNA 200-301 — Cisco Packet Tracer Lab &amp; 100Q Exam Simulator</title>
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body>
   <div class="app-shell">
@@ -339,12 +339,13 @@
                 <div class="pt-section-title">Scenario-Based Lab Question</div>
                 <div class="pt-scenario-card">
                   <p class="lab-scenario-text" id="labScenarioText"></p>
+                  <div class="pt-tasks-breakdown" id="labTasksBreakdown"></div>
                 </div>
 
                 <div class="pt-section-title" style="margin-top: 14px;">Devices to Configure</div>
                 <div class="pt-target-devices-row" id="ptTargetDevicesInfo"></div>
                 <p class="pt-cli-tip-note">
-                  Start on each device from User EXEC (<code>&gt;</code>): enter <code>en</code> &rarr; <code>conf t</code>, use <code>?</code> anytime to inspect available commands, and use shortened IOS syntax like <code>ex</code>, <code>int g0/0</code>, <code>no sh</code>, or <code>sw mo tr</code>. When every requirement across all devices is configured, <strong>DONE</strong> will appear automatically.
+                  Start on each device from User EXEC (<code>&gt;</code>): enter <code>en</code> &rarr; <code>conf t</code>, type <code>?</code> anytime to inspect commands, and when finished <strong>save your config</strong> (<code>wr</code>, <code>do wr</code>, or <code>copy running-config startup-config</code>) on every device to mark the lab <strong>DONE</strong>.
                 </p>
 
                 <div class="pt-stuck-bar">
@@ -964,7 +965,7 @@ line vty 0 15 -&gt; login local | transport input ssh</pre>
   </div>
 
   <!-- Offline Data Pools (1,500 MCQs + 48 Drag-and-Drops + 45 Multi-Device Labs + Full Cisco IOS CLI Engine) -->
-  <script src="data/ios_cli.js?v=11"></script>
+  <script src="data/ios_cli.js?v=16"></script>
   <script src="data/questions.js?v=11"></script>
   <script src="data/questions_vol1.js?v=11"></script>
   <script src="data/questions_vol2.js?v=11"></script>
@@ -975,6 +976,6 @@ line vty 0 15 -&gt; login local | transport input ssh</pre>
   <script src="data/questions_custom.js?v=15"></script>
   <script src="data/labs.js?v=15"></script>
   <script src="data/labs_enterprise.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

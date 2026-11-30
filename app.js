@@ -208,6 +208,7 @@
       activeDevice: devList[0],
       deviceSessions,
       completedIds,
+      savedDevices: new Set(),
       skipped: false,
       showConfigs: false,
       selectedNodeId: primaryNode ? primaryNode.id : "N1",
@@ -376,8 +377,28 @@
     return `${h}:${m}:${s}`;
   }
 
-  function isLabSolved(ls) {
+  function getLabDeviceList(ls) {
+    if (!ls || !ls.lab) return [];
+    return ls.lab.devices && ls.lab.devices.length ? ls.lab.devices : Object.keys(ls.deviceSessions || {});
+  }
+
+  function isDeviceConfigured(ls, devName) {
+    const devObjs = (ls.lab.objectives || []).filter((o) => (o.device || ls.activeDevice) === devName);
+    return devObjs.every((o) => ls.completedIds.has(o.id));
+  }
+
+  function isDeviceSolved(ls, devName) {
+    return isDeviceConfigured(ls, devName) && Boolean(ls.savedDevices && ls.savedDevices.has(devName));
+  }
+
+  function isLabObjectivesComplete(ls) {
     return ls.completedIds.size === ls.lab.objectives.length;
+  }
+
+  function isLabSolved(ls) {
+    if (!isLabObjectivesComplete(ls)) return false;
+    const devs = getLabDeviceList(ls);
+    return devs.every((d) => ls.savedDevices && ls.savedDevices.has(d));
   }
 
   function isDragDropSlotCorrect(target, placedItemId) {
@@ -548,15 +569,71 @@
     el.topoCaption.textContent = `Root / ${lab.id} (${lab.section})`;
     el.labScenarioText.textContent = lab.scenario;
 
-    // Lab Status Banner — stays "In Progress" until ALL devices satisfy the scenario, then lights up "DONE"!
-    if (el.ptLabStatusBanner) {
-      el.ptLabStatusBanner.className = `pt-lab-status-banner ${solved ? "done" : "in-progress"}`;
-      el.ptLabStatusBanner.innerHTML = solved
-        ? `<span class="status-check-icon">✓</span><div><strong>DONE — Lab Accomplished!</strong><span>All scenario requirements verified across ${escapeHtml(devs.join(", "))}.</span></div>`
-        : `<span class="status-dot-icon">●</span><div><strong>Status: In Progress</strong><span>Configure ${escapeHtml(devs.join(", "))} via CLI until the scenario is complete.</span></div>`;
+    // Render complete, easy-to-read device-by-device task requirements + final Save requirement
+    const breakdownEl = document.getElementById("labTasksBreakdown");
+    if (breakdownEl) {
+      breakdownEl.innerHTML = "";
+      devs.forEach((devName) => {
+        const devObjs = (lab.objectives || []).filter((o) => (o.device || devs[0]) === devName);
+        const cfgDone = isDeviceConfigured(ls, devName);
+        const saved = Boolean(ls.savedDevices && ls.savedDevices.has(devName));
+        const devDone = cfgDone && saved;
+
+        const grp = document.createElement("div");
+        grp.className = `pt-task-dev-group${devDone ? " dev-done" : ""}`;
+
+        const badgeCls = devDone ? "saved" : cfgDone ? "save-needed" : "pending";
+        const badgeText = devDone ? "✓ Saved & Done" : cfgDone ? "Save Required (wr)" : "In Progress";
+
+        const head = document.createElement("div");
+        head.className = "pt-task-dev-head";
+        head.innerHTML = `
+          <button type="button" class="pt-task-dev-title" title="Switch CLI to ${escapeHtml(devName)}">Device: ${escapeHtml(devName)}</button>
+          <span class="pt-task-dev-badge ${badgeCls}">${badgeText}</span>
+        `;
+        head.querySelector(".pt-task-dev-title").addEventListener("click", () => switchLabDevice(ls, devName));
+        grp.appendChild(head);
+
+        const ol = document.createElement("ol");
+        ol.className = "pt-task-list";
+        devObjs.forEach((obj) => {
+          const li = document.createElement("li");
+          const doneObj = ls.completedIds.has(obj.id);
+          if (doneObj) li.classList.add("task-complete");
+          // Remove redundant [DEV] prefix; in Strict Mode also strip parenthesized exact CLI hints
+          let cleanText = String(obj.text || "").replace(/^\[[^\]]+\]\s*/, "").trim();
+          if (!state.studyMode && !state.submitted) {
+            cleanText = cleanText.replace(/\s*\('[^']*'\)/g, "").trim();
+          }
+          li.textContent = cleanText;
+          ol.appendChild(li);
+        });
+
+        const saveLi = document.createElement("li");
+        saveLi.className = `task-save${devDone ? " task-complete" : ""}`;
+        saveLi.innerHTML = `Save the running configuration to startup-config (<code>wr</code> or <code>copy running-config startup-config</code>).`;
+        ol.appendChild(saveLi);
+
+        grp.appendChild(ol);
+        breakdownEl.appendChild(grp);
+      });
     }
 
-    // 6-Lab Switcher Pills in PT Titlebar (no task count spoilers!)
+    // Lab Status Banner — lights up "DONE" only when ALL devices are configured AND saved!
+    const allConfigured = isLabObjectivesComplete(ls);
+    const unsavedDevs = devs.filter((d) => !(ls.savedDevices && ls.savedDevices.has(d)));
+    if (el.ptLabStatusBanner) {
+      el.ptLabStatusBanner.className = `pt-lab-status-banner ${solved ? "done" : "in-progress"}`;
+      if (solved) {
+        el.ptLabStatusBanner.innerHTML = `<span class="status-check-icon">✓</span><div><strong>DONE — Lab Accomplished!</strong><span>All scenario requirements verified and saved across ${escapeHtml(devs.join(", "))}.</span></div>`;
+      } else if (allConfigured && unsavedDevs.length > 0) {
+        el.ptLabStatusBanner.innerHTML = `<span class="status-dot-icon" style="background:rgba(249,115,22,0.2);color:#fdba74;border-color:rgba(249,115,22,0.5);">!</span><div><strong style="color:#fdba74;">Final Step: Save Configuration</strong><span>All configs match! Run <code>wr</code> or <code>copy running-config startup-config</code> on <strong>${escapeHtml(unsavedDevs.join(", "))}</strong> to finish.</span></div>`;
+      } else {
+        el.ptLabStatusBanner.innerHTML = `<span class="status-dot-icon">●</span><div><strong>Status: In Progress</strong><span>Configure and save ${escapeHtml(devs.join(", "))} via CLI to finish this lab.</span></div>`;
+      }
+    }
+
+    // 6-Lab Switcher Pills in PT Titlebar
     el.labTabs.innerHTML = "";
     state.examLabs.forEach((item, i) => {
       const btn = document.createElement("button");
@@ -572,29 +649,33 @@
       el.labTabs.appendChild(btn);
     });
 
-    // Clickable Target Device Chips in Right Scenario Panel (no task counts!)
+    // Clickable Target Device Chips in Right Scenario Panel
     if (el.ptTargetDevicesInfo) {
       el.ptTargetDevicesInfo.innerHTML = "";
       devs.forEach((devName) => {
+        const dDone = isDeviceSolved(ls, devName);
+        const dCfg = isDeviceConfigured(ls, devName);
         const chip = document.createElement("button");
         chip.type = "button";
-        chip.className = `pt-target-chip${devName === ls.activeDevice ? " active" : ""}${solved ? " done" : ""}`;
-        chip.innerHTML = `<span>${escapeHtml(devName)}</span>${solved ? "<span>✓</span>" : ""}`;
+        chip.className = `pt-target-chip${devName === ls.activeDevice ? " active" : ""}${dDone ? " done" : ""}`;
+        chip.innerHTML = `<span>${escapeHtml(devName)}</span>${dDone ? "<span>✓</span>" : dCfg ? '<span style="color:#fdba74;">Save</span>' : ""}`;
         chip.title = `Open ${devName} CLI console`;
         chip.addEventListener("click", () => switchLabDevice(ls, devName));
         el.ptTargetDevicesInfo.appendChild(chip);
       });
     }
 
-    // Multi-Device Switcher Bar in PT Device Window (no partial task counts!)
+    // Multi-Device Switcher Bar in PT Device Window
     const switcher = document.getElementById("ptDeviceSwitcher");
     if (switcher) {
       switcher.innerHTML = `<span class="pt-switcher-label">Configure Devices (${devs.length}):</span>`;
       devs.forEach((devName) => {
+        const dDone = isDeviceSolved(ls, devName);
+        const dCfg = isDeviceConfigured(ls, devName);
         const pill = document.createElement("button");
         pill.type = "button";
-        pill.className = `pt-dev-pill${devName === ls.activeDevice ? " active" : ""}${solved ? " done" : ""}`;
-        pill.innerHTML = `<span>${escapeHtml(devName)}</span><span class="pt-dev-count">${solved ? "✓ DONE" : "CLI"}</span>`;
+        pill.className = `pt-dev-pill${devName === ls.activeDevice ? " active" : ""}${dDone ? " done" : ""}`;
+        pill.innerHTML = `<span>${escapeHtml(devName)}</span><span class="pt-dev-count">${dDone ? "✓ SAVED" : dCfg ? "SAVE!" : "CLI"}</span>`;
         pill.addEventListener("click", () => switchLabDevice(ls, devName));
         switcher.appendChild(pill);
       });
@@ -656,19 +737,19 @@
     const devs = ls.lab.devices || Object.keys(sols);
 
     el.ptCorrectConfigsBox.innerHTML = `
-      <div class="pt-cfg-intro">Complete Cisco IOS configuration commands for <strong>${escapeHtml(ls.lab.id)}</strong>. Type these into each device's CLI (shortened commands work too):</div>
+      <div class="pt-cfg-intro">Complete Cisco IOS configuration commands for <strong>${escapeHtml(ls.lab.id)}</strong> (including the required save command on every device). Scroll down to view all devices:</div>
     `;
 
     devs.forEach((devName) => {
       const cmds = sols[devName] || [];
-      const fullLines = ["enable", "configure terminal", ...cmds, "end", "write memory"];
+      const fullLines = ["enable", "configure terminal", ...cmds, "end", "copy running-config startup-config"];
       const scriptText = fullLines.join("\n");
 
       const card = document.createElement("div");
       card.className = "pt-cfg-dev-card";
       card.innerHTML = `
         <div class="pt-cfg-dev-head">
-          <span class="pt-cfg-dev-name">${escapeHtml(devName)} (${cmds.length} config lines)</span>
+          <span class="pt-cfg-dev-name">${escapeHtml(devName)} (${cmds.length} config lines + save)</span>
           <div class="pt-cfg-dev-actions">
             <button type="button" class="pt-cfg-mini-btn pt-cfg-open-btn">Open ${escapeHtml(devName)} CLI</button>
             <button type="button" class="pt-cfg-mini-btn pt-cfg-copy-btn">Copy</button>
@@ -1020,18 +1101,25 @@
     }
     if (rawLower === "verify" || rawLower === "do verify") {
       const solvedNow = isLabSolved(ls);
-      const devs = ls.lab.devices || [dev];
+      const devs = getLabDeviceList(ls);
+      const unsaved = devs.filter((d) => !(ls.savedDevices && ls.savedDevices.has(d)));
       if (solvedNow) {
         sess.history.push({
           type: "out",
           cls: "success",
           text: `✓ DONE — LAB ACCOMPLISHED!\n${ls.lab.verifyOutput}`,
         });
+      } else if (isLabObjectivesComplete(ls) && unsaved.length > 0) {
+        sess.history.push({
+          type: "out",
+          cls: "warn",
+          text: `Almost complete! All configuration requirements are met, but you must SAVE the running-config ('wr' or 'copy running-config startup-config' or 'do wr') on: ${unsaved.join(", ")}.`,
+        });
       } else {
         sess.history.push({
           type: "out",
           cls: "warn",
-          text: `Lab Status: INCOMPLETE — One or more scenario requirements are not yet configured across ${devs.join(", ")}.\nReview the scenario brief and use 'show running-config' (or 'do sh run') on each device to inspect your configuration.`,
+          text: `Lab Status: INCOMPLETE — One or more scenario requirements are not yet configured across ${devs.join(", ")}.\nReview the task checklist and use 'show running-config' (or 'do sh run') on each device to inspect your configuration.`,
         });
       }
       if (!explicitDevice) renderLab();
@@ -1057,8 +1145,40 @@
 
     // Save config commands (wr / write memory / copy running-config startup-config / do wr)
     if (/^(do\s+)?(write(\s+memory)?|copy\s+running-config\s+startup-config)$/i.test(expanded)) {
-      sess.history.push({ type: "out", text: "Building configuration...\n[OK]" });
-      if (!explicitDevice) renderLab();
+      const wasSolvedBeforeSave = isLabSolved(ls);
+      if (!ls.savedDevices) ls.savedDevices = new Set();
+      ls.savedDevices.add(dev);
+      const devCfgReady = isDeviceConfigured(ls, dev);
+      sess.history.push({
+        type: "out",
+        cls: devCfgReady ? "success" : "",
+        text: devCfgReady
+          ? `Building configuration...\n[OK] — Configuration saved to startup-config on ${dev}!`
+          : `Building configuration...\n[OK] — Saved on ${dev}. (Note: finish remaining tasks on ${dev}, then save again.)`,
+      });
+      if (!wasSolvedBeforeSave && isLabSolved(ls)) {
+        ls.skipped = false;
+        const devs = getLabDeviceList(ls);
+        sess.history.push({
+          type: "out",
+          cls: "success",
+          text: `✓ DONE — LAB ACCOMPLISHED! All configurations verified and saved across ${devs.join(", ")}. Click "Next Lab >" to proceed.`,
+        });
+        if (!explicitDevice) {
+          showToast(`✓ DONE! Lab ${state.currentLabIdx + 1}/6 (${ls.lab.title}) accomplished and saved!`);
+        }
+      } else if (isLabObjectivesComplete(ls) && !isLabSolved(ls)) {
+        const unsaved = getLabDeviceList(ls).filter((d) => !ls.savedDevices.has(d));
+        sess.history.push({
+          type: "out",
+          cls: "warn",
+          text: `Now save the configuration ('wr' or 'copy running-config startup-config') on remaining device(s): ${unsaved.join(", ")}.`,
+        });
+      }
+      if (!explicitDevice) {
+        renderLab();
+        renderAnalytics();
+      }
       return;
     }
 
@@ -1259,6 +1379,7 @@
     const wasSolved = isLabSolved(ls);
     if (sess.mode.startsWith("config") && !isModeNavOnly) {
       sess.appliedConfigs.push(expanded);
+      if (ls.savedDevices) ls.savedDevices.delete(dev);
 
       ls.lab.objectives.forEach((obj) => {
         if ((obj.device || dev) === dev && !ls.completedIds.has(obj.id)) {
@@ -1269,18 +1390,14 @@
       });
     }
 
-    // Show DONE banner & celebration ONLY when the ENTIRE lab across all devices is accomplished!
-    if (!wasSolved && isLabSolved(ls)) {
-      ls.skipped = false;
-      const devs = ls.lab.devices || [dev];
+    // Prompt user to save once all configs on this device (or all devices) are complete
+    if (!wasSolved && isLabObjectivesComplete(ls) && !isLabSolved(ls) && !explicitDevice) {
+      const unsaved = getLabDeviceList(ls).filter((d) => !(ls.savedDevices && ls.savedDevices.has(d)));
       sess.history.push({
         type: "out",
-        cls: "success",
-        text: `✓ DONE — LAB ACCOMPLISHED! All scenario requirements verified across ${devs.join(", ")}. Click "Next Lab >" to proceed.`,
+        cls: "warn",
+        text: `Almost done! All lab configuration commands are verified. Save startup-config ('wr', 'do wr', or 'copy running-config startup-config') on ${unsaved.join(", ")} to complete the lab.`,
       });
-      if (!explicitDevice) {
-        showToast(`✓ DONE! Lab ${state.currentLabIdx + 1}/6 (${ls.lab.title}) accomplished!`);
-      }
     }
 
     if (!explicitDevice) {
@@ -2214,10 +2331,12 @@
         else if (sess.mode.startsWith("config-")) executeCliCommand("exit", devName);
       }
       cmds.forEach((cmd) => executeCliCommand(cmd, devName));
+      executeCliCommand("end", devName);
+      executeCliCommand("write memory", devName);
     });
     renderLab();
     renderAnalytics();
-    showToast(`✓ DONE! Applied multi-device solution across ${Object.keys(sols).join(", ")} — review each device via 'do sh run'.`);
+    showToast(`✓ DONE! Applied & saved multi-device solution across ${Object.keys(sols).join(", ")} — review via 'show running-config'.`);
   });
   el.resetLabBtn.addEventListener("click", () => {
     const currentLab = state.examLabs[state.currentLabIdx].lab;

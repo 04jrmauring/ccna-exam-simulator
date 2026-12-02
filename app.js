@@ -4421,6 +4421,8 @@
   }
 
   function startProctoredExam() {
+    // Request fullscreen immediately inside the user click gesture
+    requestExamFullscreen();
     snapshotPracticeSession();
 
     state.proctorMode = true;
@@ -4468,7 +4470,6 @@
     const mockView = document.getElementById("view-mock-exams");
     if (mockView) mockView.classList.remove("hidden");
     setExamPhase("labs");
-    requestExamFullscreen();
     showToast("Proctored Exam Locked: 6 Labs + 60 Questions. Zero answers & Fullscreen active.");
   }
 
@@ -4506,12 +4507,14 @@
   }
 
   // Proctor Lobby & Modal Event Bindings
-  if (el.proctorAgreeCheck && el.startProctorExamBtn) {
-    el.proctorAgreeCheck.addEventListener("change", () => {
-      el.startProctorExamBtn.disabled = !el.proctorAgreeCheck.checked;
-    });
+  if (el.startProctorExamBtn) {
+    el.startProctorExamBtn.disabled = false;
     el.startProctorExamBtn.addEventListener("click", () => {
-      if (!el.proctorAgreeCheck.checked) return;
+      if (el.proctorAgreeCheck && !el.proctorAgreeCheck.checked) {
+        showToast("Please check the agreement box above before starting the locked exam.");
+        el.proctorAgreeCheck.focus();
+        return;
+      }
       startProctoredExam();
     });
   }

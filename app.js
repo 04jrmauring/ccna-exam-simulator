@@ -4,6 +4,7 @@
   const LAB_POOL = window.CCNA_LAB_POOL || [];
   const BLUEPRINT = window.CCNA_BLUEPRINT || [];
   const HISTORY_KEY = "ccna_200_301_exam_history_v1";
+  const PROCTOR_HISTORY_KEY = "ccna_200_301_proctored_history_v1";
   const SEEN_Q_KEY = "ccna_200_301_seen_questions_v3";
   const SEEN_DD_KEY = "ccna_200_301_seen_dragdrops_v1";
   const SEEN_LAB_KEY = "ccna_200_301_seen_labs_v3";
@@ -67,25 +68,36 @@
     return result;
   }
 
-  // Draw 100 weighted questions (20/20/25/10/15/10) including 12-15 Drag-and-Drop items across all 6 domains
-  function drawWeighted100Questions() {
+  // Draw weighted CCNA questions (100 for Mock Exam: 20/20/25/10/15/10; 60 for Real Exam: 12/12/15/6/9/6)
+  function drawWeightedQuestions(totalCount = 100) {
     const seenQ = loadIdSet(SEEN_Q_KEY);
     const seenDD = loadIdSet(SEEN_DD_KEY);
     const drawn = [];
     let deckResetOccurred = false;
+    const is60 = totalCount === 60;
 
-    // Base Drag-and-Drop quotas per section = 12, plus 0..3 random bonus slots -> 12 to 15 Drag-and-Drops per exam
-    const ddQuotas = { "1.0": 3, "2.0": 2, "3.0": 3, "4.0": 1, "5.0": 2, "6.0": 1 };
-    const bonusCandidates = shuffleCopy(["2.0", "4.0", "6.0"]);
-    const bonusCount = Math.floor(cryptoRandFloat() * 4); // 0, 1, 2, or 3 -> total 12, 13, 14, or 15
-    for (let i = 0; i < bonusCount; i++) {
-      ddQuotas[bonusCandidates[i]] += 1;
+    // Exact per-section totals (100 -> 20/20/25/10/15/10, 60 -> 12/12/15/6/9/6)
+    const secQuotas = is60
+      ? { "1.0": 12, "2.0": 12, "3.0": 15, "4.0": 6, "5.0": 9, "6.0": 6 }
+      : { "1.0": 20, "2.0": 20, "3.0": 25, "4.0": 10, "5.0": 15, "6.0": 10 };
+
+    // Drag-and-Drop quotas: 9 for 60Q Proctored Exam, 12-15 for 100Q Mock Exam
+    const ddQuotas = is60
+      ? { "1.0": 2, "2.0": 2, "3.0": 2, "4.0": 1, "5.0": 1, "6.0": 1 }
+      : { "1.0": 3, "2.0": 2, "3.0": 3, "4.0": 1, "5.0": 2, "6.0": 1 };
+    if (!is60) {
+      const bonusCandidates = shuffleCopy(["2.0", "4.0", "6.0"]);
+      const bonusCount = Math.floor(cryptoRandFloat() * 4); // 0..3 -> 12..15 Drag-and-Drops
+      for (let i = 0; i < bonusCount; i++) {
+        ddQuotas[bonusCandidates[i]] += 1;
+      }
     }
 
     BLUEPRINT.forEach((sec) => {
+      const secTotal = secQuotas[sec.code] != null ? secQuotas[sec.code] : sec.examCount;
       // 1) Draw Drag-and-Drop items for this section
       const allDdInSec = DRAG_DROP_POOL.filter((d) => d.sectionCode === sec.code);
-      const wantDd = Math.min(ddQuotas[sec.code] || 0, allDdInSec.length, sec.examCount);
+      const wantDd = Math.min(ddQuotas[sec.code] || 0, allDdInSec.length, secTotal);
       let pickedDd = [];
       if (wantDd > 0) {
         const unseenDd = allDdInSec.filter((d) => !seenDD.has(d.id));
@@ -107,7 +119,7 @@
       }
 
       // 2) Fill remaining section slots with diverse unseen Multiple-Choice questions
-      const wantMcq = sec.examCount - pickedDd.length;
+      const wantMcq = secTotal - pickedDd.length;
       const allInSec = QUESTION_POOL.filter((q) => q.sectionCode === sec.code);
       const unseen = allInSec.filter((q) => !seenQ.has(q.id));
       let pickedMcq = [];
@@ -133,6 +145,10 @@
       showToast(`You completed a full ${QUESTION_POOL.length.toLocaleString()}-question cycle! Reshuffled the deck for fresh exams.`);
     }
     return shuffleCopy(drawn).map((q, index) => ({ ...q, examNumber: index + 1 }));
+  }
+
+  function drawWeighted100Questions() {
+    return drawWeightedQuestions(100);
   }
 
   // Draw 6 unique labs from the 20-lab pool prioritizing unseen labs first
@@ -250,7 +266,23 @@
     }
   }
 
-  // Application State: Starts on Phase 1 (6 Packet Tracer Labs) BEFORE Phase 2 (100 Q&A)
+  function loadProctorHistory() {
+    try {
+      return JSON.parse(localStorage.getItem(PROCTOR_HISTORY_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  function saveProctorHistory(items) {
+    try {
+      localStorage.setItem(PROCTOR_HISTORY_KEY, JSON.stringify(items.slice(0, 20)));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  // Application State: Starts on Phase 1 (6 Packet Tracer Labs) BEFORE Phase 2 (Q&A)
   const state = {
     attemptNumber: loadHistory().length + 1,
     examPhase: "labs", // "labs" | "qa"
@@ -273,6 +305,16 @@
     ptTool: "select", // "select" | "pdu"
     ptDeviceTab: "cli", // "cli" | "config" | "physical" | "desktop"
     ddSelectedItemId: null,
+    // Proctored Real CCNA Exam (6 Labs + 60 Questions, Zero Answers, Screen Auto-Lock)
+    proctorMode: false,
+    proctorLocked: false,
+    proctorViolations: 0,
+    proctorMaxViolations: 3,
+    proctorViolationLog: [],
+    proctorLastViolationAt: 0,
+    proctorGraceUntil: 0,
+    proctorStartedAt: 0,
+    savedPracticeSession: null,
   };
 
   const el = {
@@ -356,6 +398,24 @@
     scoreModalBody: document.getElementById("scoreModalBody"),
     modalResultBadge: document.getElementById("modalResultBadge"),
     viewToast: document.getElementById("viewToast"),
+    // Proctored Real Exam Elements
+    proctorTopBar: document.getElementById("proctorTopBar"),
+    proctorViolationPill: document.getElementById("proctorViolationPill"),
+    proctorTimerDisplay: document.getElementById("proctorTimerDisplay"),
+    proctorProgressChip: document.getElementById("proctorProgressChip"),
+    proctorSubmitBtn: document.getElementById("proctorSubmitBtn"),
+    proctorLockOverlay: document.getElementById("proctorLockOverlay"),
+    proctorLockReason: document.getElementById("proctorLockReason"),
+    proctorStrikeCount: document.getElementById("proctorStrikeCount"),
+    proctorStrikeHint: document.getElementById("proctorStrikeHint"),
+    proctorResumeFsBtn: document.getElementById("proctorResumeFsBtn"),
+    proctorForceSubmitBtn: document.getElementById("proctorForceSubmitBtn"),
+    proctorConfirmModal: document.getElementById("proctorConfirmModal"),
+    proctorConfirmBody: document.getElementById("proctorConfirmBody"),
+    proctorCancelSubmitBtn: document.getElementById("proctorCancelSubmitBtn"),
+    proctorConfirmSubmitBtn: document.getElementById("proctorConfirmSubmitBtn"),
+    proctorAgreeCheck: document.getElementById("proctorAgreeCheck"),
+    startProctorExamBtn: document.getElementById("startProctorExamBtn"),
   };
 
   let toastTimer = null;
@@ -472,29 +532,38 @@
 
   function updatePhaseStepper() {
     const labsDone = solvedLabsCount();
+    const labsTotal = state.examLabs.length || 6;
     const qDone = answeredQuestionsCount();
-    const labsAllDone = labsDone === state.examLabs.length;
+    const qTotal = state.examQuestions.length || 100;
+    const labsAllDone = labsDone === labsTotal;
+    const hideLabGrading = state.proctorMode && !state.submitted;
 
     el.stepPhaseLabs.classList.toggle("active", state.examPhase === "labs");
-    el.stepPhaseLabs.classList.toggle("completed", labsAllDone);
-    el.phaseLabsSub.textContent = `Accomplish 6 hands-on labs first (${labsDone}/6 completed)`;
-    el.phaseLabsBadge.textContent = labsAllDone ? "6/6 Completed" : `Lab ${state.currentLabIdx + 1}/6 Active`;
-    el.phaseLabsBadge.className = `phase-badge${labsAllDone ? " done" : ""}`;
+    el.stepPhaseLabs.classList.toggle("completed", !hideLabGrading && labsAllDone);
+    el.phaseLabsSub.textContent = hideLabGrading
+      ? `Complete ${labsTotal} hands-on labs (graded upon submission)`
+      : `Accomplish ${labsTotal} hands-on labs first (${labsDone}/${labsTotal} completed)`;
+    el.phaseLabsBadge.textContent = hideLabGrading
+      ? `Lab ${state.currentLabIdx + 1}/${labsTotal} Active`
+      : labsAllDone
+        ? `${labsTotal}/${labsTotal} Completed`
+        : `Lab ${state.currentLabIdx + 1}/${labsTotal} Active`;
+    el.phaseLabsBadge.className = `phase-badge${!hideLabGrading && labsAllDone ? " done" : ""}`;
 
     el.stepPhaseQa.classList.toggle("active", state.examPhase === "qa");
-    el.stepPhaseQa.classList.toggle("completed", qDone === state.examQuestions.length);
-    el.phaseQaSub.textContent = `100 weighted CCNA questions (${qDone}/100 answered)`;
+    el.stepPhaseQa.classList.toggle("completed", qDone === qTotal);
+    el.phaseQaSub.textContent = `${qTotal} weighted CCNA questions (${qDone}/${qTotal} answered)`;
     if (state.examPhase === "qa") {
-      el.phaseQaBadge.textContent = `Q${state.currentQIdx + 1}/100 Active`;
+      el.phaseQaBadge.textContent = `Q${state.currentQIdx + 1}/${qTotal} Active`;
       el.phaseQaBadge.className = "phase-badge";
     } else if (allLabsVisitedOrDone()) {
       el.phaseQaBadge.textContent = "Ready — Click to Enter";
       el.phaseQaBadge.className = "phase-badge done";
     } else {
-      el.phaseQaBadge.textContent = "Finish / Skip 6 Labs First";
+      el.phaseQaBadge.textContent = `Finish / Skip ${labsTotal} Labs First`;
       el.phaseQaBadge.className = "phase-badge locked";
     }
-    el.qaLabsDoneMini.textContent = `${labsDone}/6`;
+    el.qaLabsDoneMini.textContent = hideLabGrading ? `${labsTotal} Labs` : `${labsDone}/${labsTotal}`;
   }
 
   // Start Fresh Exam -> ALWAYS Begins at Part 1 (Lab 1 of 6)
@@ -541,13 +610,22 @@
   function updateProgressIndicators() {
     const answeredCount = answeredQuestionsCount();
     const labsDone = solvedLabsCount();
-    const totalTasks = state.examQuestions.length + state.examLabs.length;
+    const labsTotal = state.examLabs.length || 6;
+    const qTotal = state.examQuestions.length || 100;
+    const totalTasks = qTotal + labsTotal;
     const pct = totalTasks > 0 ? Math.round(((answeredCount + labsDone) / totalTasks) * 100) : 0;
 
-    el.profileSubText.textContent = `Labs: ${labsDone}/6 • Qs: ${answeredCount}/100`;
+    el.profileSubText.textContent = `Labs: ${labsDone}/${labsTotal} • Qs: ${answeredCount}/${qTotal}`;
     el.avatarRingArc.style.strokeDashoffset = String(119.38 * (1 - pct / 100));
     el.sidebarProgressFill.style.width = `${Math.max(2, pct)}%`;
-    el.sidebarProgressMeta.textContent = `Labs (${labsDone}/6) • Questions (${answeredCount}/100)`;
+    el.sidebarProgressMeta.textContent = `Labs (${labsDone}/${labsTotal}) • Questions (${answeredCount}/${qTotal})`;
+    if (el.proctorProgressChip && state.proctorMode) {
+      const savedLabsCount = state.examLabs.filter((item) => {
+        const dList = getLabDeviceList(item);
+        return dList.length > 0 && dList.every((d) => item.savedDevices && item.savedDevices.has(d));
+      }).length;
+      el.proctorProgressChip.textContent = `Labs Saved: ${savedLabsCount}/${labsTotal} • Qs: ${answeredCount}/${qTotal}`;
+    }
     updatePhaseStepper();
   }
 
@@ -766,25 +844,37 @@
     const solved = isLabSolved(ls);
     const isLastLab = state.currentLabIdx === state.examLabs.length - 1;
     const devs = lab.devices || Object.keys(ls.deviceSessions);
+    const hideLabGrading = state.proctorMode && !state.submitted;
+    const qTotal = state.examQuestions.length || 100;
 
     el.ptWindowTitle.textContent = `Cisco Packet Tracer — Lab ${state.currentLabIdx + 1} of ${state.examLabs.length}: ${lab.title} (.pka)`;
-    el.labPasserBadge.textContent = lab.passerTag;
-    el.labOverallPill.textContent = `${solvedLabsCount()}/${state.examLabs.length} Done`;
+    el.labPasserBadge.textContent = state.proctorMode ? `Proctored Lab #${state.currentLabIdx + 1}` : lab.passerTag;
+    el.labOverallPill.textContent = hideLabGrading
+      ? `Lab ${state.currentLabIdx + 1}/${state.examLabs.length}`
+      : `${solvedLabsCount()}/${state.examLabs.length} Done`;
     el.labTitle.textContent = `Lab ${state.currentLabIdx + 1} of ${state.examLabs.length}: ${lab.title}`;
     el.topoCaption.textContent = `Root / ${lab.id} (${lab.section})`;
     renderLabScenario(ls);
 
-    // Lab Status Banner — lights up "DONE" only when ALL devices are configured AND saved!
+    // Lab Status Banner — in Practice mode lights up DONE; in Proctored Exam stays neutral (no grading leaks)
     const allConfigured = isLabObjectivesComplete(ls);
     const unsavedDevs = devs.filter((d) => !(ls.savedDevices && ls.savedDevices.has(d)));
+    const allSaved = unsavedDevs.length === 0 && devs.length > 0;
     if (el.ptLabStatusBanner) {
-      el.ptLabStatusBanner.className = `pt-lab-status-banner ${solved ? "done" : "in-progress"}`;
-      if (solved) {
-        el.ptLabStatusBanner.innerHTML = `<span class="status-check-icon">✓</span><div><strong>DONE — Lab Accomplished!</strong><span>All scenario requirements verified and saved across ${escapeHtml(devs.join(", "))}.</span></div>`;
-      } else if (allConfigured && unsavedDevs.length > 0) {
-        el.ptLabStatusBanner.innerHTML = `<span class="status-dot-icon" style="background:rgba(249,115,22,0.2);color:#fdba74;border-color:rgba(249,115,22,0.5);">!</span><div><strong style="color:#fdba74;">Final Step: Save Configuration</strong><span>All configs match! Run <code>wr</code> or <code>copy running-config startup-config</code> on <strong>${escapeHtml(unsavedDevs.join(", "))}</strong> to finish.</span></div>`;
+      if (hideLabGrading) {
+        el.ptLabStatusBanner.className = "pt-lab-status-banner in-progress";
+        el.ptLabStatusBanner.innerHTML = allSaved
+          ? `<span class="status-dot-icon" style="background:rgba(56,189,248,0.22);color:#7dd3fc;">✓</span><div><strong>All Devices Saved (Graded at Submit)</strong><span>Saved on ${escapeHtml(devs.join(", "))}. Verify with <code>show</code> commands or click <strong>Next Lab &gt;</strong>.</span></div>`
+          : `<span class="status-dot-icon">●</span><div><strong>Proctored Exam — Active</strong><span>Configure and save (<code>wr</code>) on ${escapeHtml(devs.join(", "))}. Graded when you submit the exam.</span></div>`;
       } else {
-        el.ptLabStatusBanner.innerHTML = `<span class="status-dot-icon">●</span><div><strong>Status: In Progress</strong><span>Configure and save ${escapeHtml(devs.join(", "))} via CLI to finish this lab.</span></div>`;
+        el.ptLabStatusBanner.className = `pt-lab-status-banner ${solved ? "done" : "in-progress"}`;
+        if (solved) {
+          el.ptLabStatusBanner.innerHTML = `<span class="status-check-icon">✓</span><div><strong>DONE — Lab Accomplished!</strong><span>All scenario requirements verified and saved across ${escapeHtml(devs.join(", "))}.</span></div>`;
+        } else if (allConfigured && unsavedDevs.length > 0) {
+          el.ptLabStatusBanner.innerHTML = `<span class="status-dot-icon" style="background:rgba(249,115,22,0.2);color:#fdba74;border-color:rgba(249,115,22,0.5);">!</span><div><strong style="color:#fdba74;">Final Step: Save Configuration</strong><span>All configs match! Run <code>wr</code> or <code>copy running-config startup-config</code> on <strong>${escapeHtml(unsavedDevs.join(", "))}</strong> to finish.</span></div>`;
+        } else {
+          el.ptLabStatusBanner.innerHTML = `<span class="status-dot-icon">●</span><div><strong>Status: In Progress</strong><span>Configure and save ${escapeHtml(devs.join(", "))} via CLI to finish this lab.</span></div>`;
+        }
       }
     }
 
@@ -794,8 +884,12 @@
       const btn = document.createElement("button");
       btn.type = "button";
       const s = isLabSolved(item);
-      btn.className = `lab-tab${i === state.currentLabIdx ? " active" : ""}${s ? " solved" : item.skipped ? " skipped" : ""}`;
-      btn.innerHTML = `<span>Lab ${i + 1}</span>${s ? "<span>✓ DONE</span>" : item.skipped ? "<span>⏭</span>" : ""}`;
+      const itemDevs = getLabDeviceList(item);
+      const itemSaved = itemDevs.length > 0 && itemDevs.every((d) => item.savedDevices && item.savedDevices.has(d));
+      btn.className = `lab-tab${i === state.currentLabIdx ? " active" : ""}${!hideLabGrading && s ? " solved" : item.skipped ? " skipped" : ""}`;
+      btn.innerHTML = hideLabGrading
+        ? `<span>Lab ${i + 1}</span>${itemSaved ? "<span>SAVED</span>" : ""}`
+        : `<span>Lab ${i + 1}</span>${s ? "<span>✓ DONE</span>" : item.skipped ? "<span>⏭</span>" : ""}`;
       btn.title = item.lab.title;
       btn.addEventListener("click", () => {
         state.currentLabIdx = i;
@@ -810,10 +904,13 @@
       devs.forEach((devName) => {
         const dDone = isDeviceSolved(ls, devName);
         const dCfg = isDeviceConfigured(ls, devName);
+        const dSaved = Boolean(ls.savedDevices && ls.savedDevices.has(devName));
         const chip = document.createElement("button");
         chip.type = "button";
-        chip.className = `pt-target-chip${devName === ls.activeDevice ? " active" : ""}${dDone ? " done" : ""}`;
-        chip.innerHTML = `<span>${escapeHtml(devName)}</span>${dDone ? "<span>✓</span>" : dCfg ? '<span style="color:#fdba74;">Save</span>' : ""}`;
+        chip.className = `pt-target-chip${devName === ls.activeDevice ? " active" : ""}${!hideLabGrading && dDone ? " done" : ""}`;
+        chip.innerHTML = hideLabGrading
+          ? `<span>${escapeHtml(devName)}</span>${dSaved ? '<span style="color:#7dd3fc;">Saved</span>' : ""}`
+          : `<span>${escapeHtml(devName)}</span>${dDone ? "<span>✓</span>" : dCfg ? '<span style="color:#fdba74;">Save</span>' : ""}`;
         chip.title = `Open ${devName} CLI console`;
         chip.addEventListener("click", () => switchLabDevice(ls, devName));
         el.ptTargetDevicesInfo.appendChild(chip);
@@ -827,10 +924,13 @@
       devs.forEach((devName) => {
         const dDone = isDeviceSolved(ls, devName);
         const dCfg = isDeviceConfigured(ls, devName);
+        const dSaved = Boolean(ls.savedDevices && ls.savedDevices.has(devName));
         const pill = document.createElement("button");
         pill.type = "button";
-        pill.className = `pt-dev-pill${devName === ls.activeDevice ? " active" : ""}${dDone ? " done" : ""}`;
-        pill.innerHTML = `<span>${escapeHtml(devName)}</span><span class="pt-dev-count">${dDone ? "✓ SAVED" : dCfg ? "SAVE!" : "CLI"}</span>`;
+        pill.className = `pt-dev-pill${devName === ls.activeDevice ? " active" : ""}${!hideLabGrading && dDone ? " done" : ""}`;
+        pill.innerHTML = hideLabGrading
+          ? `<span>${escapeHtml(devName)}</span><span class="pt-dev-count">${dSaved ? "SAVED" : "CLI"}</span>`
+          : `<span>${escapeHtml(devName)}</span><span class="pt-dev-count">${dDone ? "✓ SAVED" : dCfg ? "SAVE!" : "CLI"}</span>`;
         pill.addEventListener("click", () => switchLabDevice(ls, devName));
         switcher.appendChild(pill);
       });
@@ -839,12 +939,26 @@
     // Update Next / Skip Button Text Clearly
     el.prevLabBtn.disabled = state.currentLabIdx === 0;
     if (isLastLab) {
-      el.nextLabBtn.textContent = solved ? "Proceed to 100-Question Exam >" : "Skip & Start 100-Question Exam >";
+      el.nextLabBtn.textContent = hideLabGrading
+        ? `Proceed to ${qTotal}-Question Exam >`
+        : solved
+          ? `Proceed to ${qTotal}-Question Exam >`
+          : `Skip & Start ${qTotal}-Question Exam >`;
     } else {
-      el.nextLabBtn.textContent = solved ? `Next Lab (${state.currentLabIdx + 2}/6) >` : "Next Lab (Skip) >";
+      el.nextLabBtn.textContent = hideLabGrading
+        ? `Next Lab (${state.currentLabIdx + 2}/${state.examLabs.length}) >`
+        : solved
+          ? `Next Lab (${state.currentLabIdx + 2}/${state.examLabs.length}) >`
+          : "Next Lab (Skip) >";
+    }
+    if (el.jumpToQaBtn) {
+      el.jumpToQaBtn.textContent = `Proceed Directly to ${qTotal}-Question Q&A →`;
     }
 
-    el.ptSkipNotice.classList.toggle("hidden", solved);
+    el.ptSkipNotice.classList.toggle("hidden", hideLabGrading || solved);
+    if (!hideLabGrading && el.ptSkipNotice) {
+      el.ptSkipNotice.innerHTML = `<strong>Can't finish this lab?</strong> You can click <strong>Next Lab (Skip) &gt;</strong> below to move on and still reach the ${qTotal}-question exam.`;
+    }
 
     // Render Packet Tracer Topology & Device Dialog Panes
     renderPacketTracerCanvas(ls);
@@ -868,13 +982,23 @@
     el.cliHiddenInput.value = "";
     el.cliBody.scrollTop = el.cliBody.scrollHeight;
 
-    el.cliSolutionBtn.classList.toggle("hidden", !state.studyMode && !state.submitted);
+    el.cliSolutionBtn.classList.toggle("hidden", state.proctorMode || (!state.studyMode && !state.submitted));
+    if (state.proctorMode) {
+      ls.showConfigs = false;
+    }
     renderCorrectConfigsPanel(ls);
     updateProgressIndicators();
   }
 
   function renderCorrectConfigsPanel(ls) {
     if (!el.ptCorrectConfigsBox || !el.ptRevealConfigsBtn) return;
+    if (state.proctorMode) {
+      el.ptCorrectConfigsBox.classList.add("hidden");
+      el.ptCorrectConfigsBox.innerHTML = "";
+      el.ptRevealConfigsBtn.classList.remove("active");
+      if (el.ptShowConfigsBtn) el.ptShowConfigsBtn.classList.remove("active");
+      return;
+    }
     const isOpen = Boolean(ls && ls.showConfigs);
     el.ptCorrectConfigsBox.classList.toggle("hidden", !isOpen);
     el.ptRevealConfigsBtn.classList.toggle("active", isOpen);
@@ -922,7 +1046,7 @@
           navigator.clipboard.writeText(scriptText).then(() => {
             btn.textContent = "Copied!";
             setTimeout(() => { btn.textContent = "Copy"; }, 1400);
-          }).catch(() => {});
+          }).catch(() => { });
         }
         showToast(`Copied ${devName} configuration to clipboard.`);
       });
@@ -1255,6 +1379,15 @@
       return;
     }
     if (rawLower === "verify" || rawLower === "do verify") {
+      if (state.proctorMode && !state.submitted) {
+        sess.history.push({
+          type: "out",
+          cls: "warn",
+          text: "Proctored Exam Mode: Live lab grading is disabled. Verify your config using Cisco IOS 'show' commands (e.g., 'show running-config', 'show ip route', 'show vlan brief') and save with 'wr'.",
+        });
+        if (!explicitDevice) renderLab();
+        return;
+      }
       const solvedNow = isLabSolved(ls);
       const devs = getLabDeviceList(ls);
       const unsaved = devs.filter((d) => !(ls.savedDevices && ls.savedDevices.has(d)));
@@ -1303,6 +1436,17 @@
       const wasSolvedBeforeSave = isLabSolved(ls);
       if (!ls.savedDevices) ls.savedDevices = new Set();
       ls.savedDevices.add(dev);
+      if (state.proctorMode && !state.submitted) {
+        sess.history.push({
+          type: "out",
+          text: `Building configuration...\n[OK] — Configuration saved to startup-config on ${dev}.`,
+        });
+        if (!explicitDevice) {
+          renderLab();
+          updateProgressIndicators();
+        }
+        return;
+      }
       const devCfgReady = isDeviceConfigured(ls, dev);
       sess.history.push({
         type: "out",
@@ -1926,7 +2070,7 @@
     el.questionStem.textContent = q.stem;
     renderQuestionExhibit(q.exhibit || null);
 
-    const canReveal = state.submitted || (state.studyMode && state.showExplanation);
+    const canReveal = state.proctorMode ? false : (state.submitted || (state.studyMode && state.showExplanation));
 
     el.optionsList.innerHTML = "";
     if (isDragDrop) {
@@ -2036,7 +2180,7 @@
     el.prevBtn.disabled = state.currentQIdx === 0;
     el.nextBtn.disabled = state.currentQIdx === state.examQuestions.length - 1;
 
-    const allowExplainBtn = state.studyMode || state.submitted;
+    const allowExplainBtn = state.proctorMode ? false : (state.studyMode || state.submitted);
     el.explainToggle.classList.toggle("hidden", !allowExplainBtn);
     const shouldShowExp = (state.submitted || state.showExplanation) && allowExplainBtn;
     el.explanationBox.classList.toggle("hidden", !shouldShowExp);
@@ -2049,6 +2193,10 @@
       el.explanationBox.innerHTML = `<strong>Correct Answer: ${q.correct}</strong> &mdash; ${escapeHtml(q.explanation)}`;
     }
     el.explainToggle.querySelector("span").textContent = shouldShowExp ? "Hide Answer Explanation" : "Show Answer Explanation";
+    if (el.toggleNavigatorBtn && el.questionGridDrawer) {
+      const isHidden = el.questionGridDrawer.classList.contains("hidden");
+      el.toggleNavigatorBtn.textContent = `${state.examQuestions.length}-Q Grid ${isHidden ? "▾" : "▴"}`;
+    }
 
     renderQuestionGrid();
     updateProgressIndicators();
@@ -2093,12 +2241,19 @@
   // ============================================================================
   // EXAM GRADING & SCORE REPORT
   // ============================================================================
-  function gradeAndSubmitExam() {
+  function gradeAndSubmitExam(opts = {}) {
+    const isProctor = Boolean(state.proctorMode);
+    const terminatedByProctor = Boolean(opts && opts.terminatedByProctor);
+
     state.submitted = true;
     state.qaUnlocked = true;
     state.timerPaused = true;
     el.pauseTimerBtn.classList.add("paused");
     el.modeStatusLabel.textContent = "Graded";
+
+    if (isProctor) {
+      unlockProctorMode();
+    }
 
     let correctMcq = 0;
     const sectionBreakdown = BLUEPRINT.map((bp) => {
@@ -2108,30 +2263,58 @@
       return { ...bp, total: qs.length, correct: right, pct: qs.length ? Math.round((right / qs.length) * 100) : 0 };
     });
 
+    const qTotal = state.examQuestions.length || 1;
     const ddQs = state.examQuestions.filter((q) => q.type === "drag-drop");
     const ddCorrect = ddQs.filter(isQuestionCorrect).length;
 
     const labsSolved = solvedLabsCount();
-    const labsTotal = state.examLabs.length;
-    const combinedRatio = (correctMcq / 100) * 0.8 + (labsSolved / labsTotal) * 0.2;
+    const labsTotal = state.examLabs.length || 6;
+    const combinedRatio = (correctMcq / qTotal) * 0.8 + (labsSolved / labsTotal) * 0.2;
     const scaledScore = Math.round(300 + combinedRatio * 700);
-    const passed = scaledScore >= 825;
+    const passed = !terminatedByProctor && scaledScore >= 825;
 
-    const hist = loadHistory();
-    hist.unshift({
-      attempt: state.attemptNumber,
-      date: new Date().toLocaleString(),
-      scaledScore,
-      passed,
-      correctMcq,
-      labsSolved,
-      labsTotal,
-      sectionBreakdown,
-    });
-    saveHistory(hist);
+    if (isProctor) {
+      const elapsedSec = Math.max(0, 2 * 3600 - state.secondsRemaining);
+      const pHist = loadProctorHistory();
+      pHist.unshift({
+        attempt: pHist.length + 1,
+        date: new Date().toLocaleString(),
+        scaledScore,
+        passed,
+        terminated: terminatedByProctor,
+        violations: state.proctorViolations,
+        violationLog: state.proctorViolationLog.slice(),
+        correctMcq,
+        totalQ: qTotal,
+        labsSolved,
+        labsTotal,
+        timeUsed: formatTime(elapsedSec),
+        sectionBreakdown,
+      });
+      saveProctorHistory(pHist);
+    } else {
+      const hist = loadHistory();
+      hist.unshift({
+        attempt: state.attemptNumber,
+        date: new Date().toLocaleString(),
+        scaledScore,
+        passed,
+        correctMcq,
+        totalQ: qTotal,
+        labsSolved,
+        labsTotal,
+        sectionBreakdown,
+      });
+      saveHistory(hist);
+    }
 
-    el.modalResultBadge.textContent = passed ? "PASS — CCNA CERTIFIED LEVEL" : "KEEP PRACTICING — TARGET 825";
-    el.modalResultBadge.style.color = passed ? "#86efac" : "#fdba74";
+    if (isProctor && terminatedByProctor) {
+      el.modalResultBadge.textContent = `TERMINATED — SECURITY LOCKOUT (${state.proctorViolations}/${state.proctorMaxViolations} VIOLATIONS)`;
+      el.modalResultBadge.style.color = "#fca5a5";
+    } else {
+      el.modalResultBadge.textContent = passed ? "PASS — CCNA CERTIFIED LEVEL" : "KEEP PRACTICING — TARGET 825";
+      el.modalResultBadge.style.color = passed ? "#86efac" : "#fdba74";
+    }
 
     const barsHtml = sectionBreakdown
       .map(
@@ -2148,19 +2331,34 @@
       )
       .join("");
 
+    let integrityHtml = "";
+    if (isProctor) {
+      const clean = state.proctorViolations === 0;
+      const logLines = state.proctorViolationLog
+        .map((v) => `<li><strong>Strike ${v.strike}:</strong> ${escapeHtml(v.reason)} <span class="mono" style="opacity:0.75;">(${escapeHtml(v.time)})</span></li>`)
+        .join("");
+      integrityHtml = `
+        <div class="proctor-integrity-banner ${clean ? "clean" : "flagged"}">
+          <strong>${clean ? "✓ Proctor Integrity Verified — 0 Security Violations" : `⚠ Proctor Integrity Notice — ${state.proctorViolations} / ${state.proctorMaxViolations} Violation(s) Logged${terminatedByProctor ? " (Exam Auto-Terminated)" : ""}`}</strong>
+          ${logLines ? `<ul style="margin:6px 0 0 18px;padding:0;font-size:12px;">${logLines}</ul>` : "<div style='margin-top:3px;font-size:12px;'>Completed cleanly in Fullscreen Lockdown with zero answer aids.</div>"}
+        </div>
+      `;
+    }
+
     el.scoreModalBody.innerHTML = `
+      ${integrityHtml}
       <div class="score-hero">
         <div class="score-hero-item">
           <span>Scaled Score (Pass: 825)</span>
           <strong class="${passed ? "text-green" : "text-orange"}">${scaledScore} / 1000</strong>
         </div>
         <div class="score-hero-item">
-          <span>Packet Tracer Labs (6)</span>
+          <span>Packet Tracer Labs (${labsTotal})</span>
           <strong class="text-green">${labsSolved} / ${labsTotal}</strong>
         </div>
         <div class="score-hero-item">
-          <span>Written Q&amp;A (100 Qs)</span>
-          <strong class="text-cisco">${correctMcq} / 100</strong>
+          <span>Written Q&amp;A (${qTotal} Qs)</span>
+          <strong class="text-cisco">${correctMcq} / ${qTotal}</strong>
           <span style="margin-top:2px;">Drag &amp; Drop: ${ddCorrect} / ${ddQs.length}</span>
         </div>
       </div>
@@ -2168,13 +2366,27 @@
         <h3 class="card-h2" style="margin-bottom:10px;">Section-by-Section Performance</h3>
         <div class="blueprint-list">${barsHtml}</div>
       </div>
+      ${isProctor ? '<p style="margin:12px 0 0;font-size:11.8px;color:#94a3b8;">Per real Cisco CCNA exam policy, individual answer keys are not revealed in Proctored Mode. Use <strong>Mock Exams</strong> or <strong>CCNA Sections</strong> to study with explanations.</p>' : ""}
     `;
 
+    const reviewBtnEl = document.getElementById("modalReviewBtn");
+    const newExamModalBtn = document.getElementById("modalNewExamBtn");
+    if (reviewBtnEl) reviewBtnEl.classList.toggle("hidden", isProctor);
+    if (newExamModalBtn) {
+      newExamModalBtn.textContent = isProctor ? "Return to Real Exam Lobby" : "Start New Exam (6 Labs → 100 Qs)";
+    }
+
     el.scoreModal.classList.remove("hidden");
-    renderQuestion();
-    renderLab();
-    renderDashboard();
-    renderAnalytics();
+    if (isProctor) {
+      restorePracticeSession();
+      switchView("real-exam");
+      renderRealExamLobby();
+    } else {
+      renderQuestion();
+      renderLab();
+      renderDashboard();
+      renderAnalytics();
+    }
   }
 
   // ============================================================================
@@ -2315,12 +2527,17 @@
   }
 
   function switchView(viewName) {
+    if (state.proctorLocked && viewName !== "mock-exams") {
+      showToast("Navigation is locked during a Proctored CCNA Exam.");
+      return;
+    }
     state.activeView = viewName;
     document.querySelectorAll(".view-section").forEach((v) => v.classList.add("hidden"));
     const target = document.getElementById(`view-${viewName}`);
     if (target) target.classList.remove("hidden");
     document.querySelectorAll(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.view === viewName));
     if (viewName === "dashboard") renderDashboard();
+    if (viewName === "real-exam") renderRealExamLobby();
     if (viewName === "sections") renderSectionsView();
     if (viewName === "virtual-labs") renderLabCatalog();
     if (viewName === "analytics") renderAnalytics();
@@ -2359,23 +2576,33 @@
     if (state.currentLabIdx < state.examLabs.length - 1) {
       state.currentLabIdx++;
       renderLab();
-      if (currentLs && currentLs.skipped) {
-        showToast(`Moved to Lab ${state.currentLabIdx + 1}/6 (previous lab marked skipped — you can revisit it anytime).`);
+      if (!state.proctorMode && currentLs && currentLs.skipped) {
+        showToast(`Moved to Lab ${state.currentLabIdx + 1}/${state.examLabs.length} (previous lab marked skipped — you can revisit it anytime).`);
       }
     } else {
+      const qTotal = state.examQuestions.length || 100;
       state.qaUnlocked = true;
       setExamPhase("qa");
-      showToast(`Now starting Part 2: 100 Weighted CCNA Questions (${solvedLabsCount()}/6 labs solved).`);
+      showToast(
+        state.proctorMode
+          ? `Now starting Part 2: ${qTotal} Weighted CCNA Questions.`
+          : `Now starting Part 2: ${qTotal} Weighted CCNA Questions (${solvedLabsCount()}/${state.examLabs.length} labs solved).`
+      );
     }
   });
 
   el.jumpToQaBtn.addEventListener("click", () => {
+    const qTotal = state.examQuestions.length || 100;
     state.examLabs.forEach((ls) => {
       if (!isLabSolved(ls)) ls.skipped = true;
     });
     state.qaUnlocked = true;
     setExamPhase("qa");
-    showToast(`Proceeded to Part 2: 100-Question Q&A (${solvedLabsCount()}/6 labs completed).`);
+    showToast(
+      state.proctorMode
+        ? `Proceeded to Part 2: ${qTotal}-Question Q&A.`
+        : `Proceeded to Part 2: ${qTotal}-Question Q&A (${solvedLabsCount()}/${state.examLabs.length} labs completed).`
+    );
   });
 
   document.getElementById("backToLabsBtn").addEventListener("click", () => setExamPhase("labs"));
@@ -2462,6 +2689,10 @@
   });
 
   function toggleLabCorrectConfigs() {
+    if (state.proctorMode) {
+      showToast("Disabled in Proctored CCNA Exam Mode.");
+      return;
+    }
     const ls = state.examLabs[state.currentLabIdx];
     if (!ls) return;
     ls.showConfigs = !ls.showConfigs;
@@ -2475,6 +2706,10 @@
 
   el.cliVerifyBtn.addEventListener("click", () => executeCliCommand("verify"));
   el.cliSolutionBtn.addEventListener("click", () => {
+    if (state.proctorMode) {
+      showToast("Solutions are disabled in Proctored CCNA Exam Mode.");
+      return;
+    }
     const ls = state.examLabs[state.currentLabIdx];
     if (!ls) return;
     const sols = ls.lab.solutions || {};
@@ -2524,12 +2759,17 @@
     renderQuestion();
   });
   el.explainToggle.addEventListener("click", () => {
+    if (state.proctorMode) {
+      showToast("Explanations are disabled in Proctored CCNA Exam Mode.");
+      return;
+    }
     state.showExplanation = !state.showExplanation;
     renderQuestion();
   });
   el.toggleNavigatorBtn.addEventListener("click", () => {
     const isHidden = el.questionGridDrawer.classList.toggle("hidden");
-    el.toggleNavigatorBtn.textContent = isHidden ? "100-Q Grid ▾" : "100-Q Grid ▴";
+    const qTotal = state.examQuestions.length || 100;
+    el.toggleNavigatorBtn.textContent = `${qTotal}-Q Grid ${isHidden ? "▾" : "▴"}`;
   });
 
   document.getElementById("gridFilters").addEventListener("click", (e) => {
@@ -2555,7 +2795,11 @@
     if (!state.timerPaused && state.secondsRemaining > 0) {
       state.secondsRemaining -= 1;
       state.simElapsedSeconds += 1;
-      el.timerDisplay.textContent = formatTime(state.secondsRemaining);
+      const formatted = formatTime(state.secondsRemaining);
+      el.timerDisplay.textContent = formatted;
+      if (el.proctorTimerDisplay && state.proctorMode) {
+        el.proctorTimerDisplay.textContent = formatted;
+      }
       el.ptSimClock.textContent = formatTime(state.simElapsedSeconds);
       if (state.secondsRemaining === 0 && !state.submitted) {
         gradeAndSubmitExam();
@@ -2564,16 +2808,23 @@
   }, 1000);
 
   el.pauseTimerBtn.addEventListener("click", () => {
+    if (state.proctorMode) {
+      showToast("Timer cannot be paused during a Proctored CCNA Exam.");
+      return;
+    }
     state.timerPaused = !state.timerPaused;
     el.pauseTimerBtn.classList.toggle("paused", state.timerPaused);
     showToast(state.timerPaused ? "Countdown paused." : "Countdown resumed.");
   });
 
   // Global Actions
-  document.getElementById("newExamBtn").addEventListener("click", () => startNewExam(false));
+  document.getElementById("newExamBtn").addEventListener("click", () => {
+    if (state.proctorLocked) return;
+    startNewExam(false);
+  });
   document.getElementById("dashStartExamBtn").addEventListener("click", () => startNewExam(false));
   document.getElementById("analyticsGoExamBtn").addEventListener("click", () => switchView("mock-exams"));
-  document.getElementById("submitExamBtn").addEventListener("click", gradeAndSubmitExam);
+  document.getElementById("submitExamBtn").addEventListener("click", () => gradeAndSubmitExam());
 
   document.getElementById("closeModalBtn").addEventListener("click", () => el.scoreModal.classList.add("hidden"));
   document.getElementById("modalReviewBtn").addEventListener("click", () => {
@@ -2582,10 +2833,18 @@
   });
   document.getElementById("modalNewExamBtn").addEventListener("click", () => {
     el.scoreModal.classList.add("hidden");
-    startNewExam(false);
+    if (state.activeView === "real-exam") {
+      renderRealExamLobby();
+    } else {
+      startNewExam(false);
+    }
   });
 
   document.getElementById("studyModeToggle").addEventListener("change", (e) => {
+    if (state.proctorLocked) {
+      e.target.checked = false;
+      return;
+    }
     state.studyMode = e.target.checked;
     el.modeStatusLabel.textContent = state.submitted ? "Graded" : state.studyMode ? "Active (Study)" : "Active (Strict)";
     renderQuestion();
@@ -3208,8 +3467,8 @@
         savedStatus === "correct"
           ? '<span class="sec-mini-pill" style="color:#86efac;border-color:rgba(34,197,94,0.4);">✓ Mastered</span>'
           : savedStatus === "wrong"
-          ? '<span class="sec-mini-pill" style="color:#fca5a5;border-color:rgba(239,68,68,0.4);">✕ Needs Review</span>'
-          : "";
+            ? '<span class="sec-mini-pill" style="color:#fca5a5;border-color:rgba(239,68,68,0.4);">✕ Needs Review</span>'
+            : "";
       head.innerHTML = `
         <div class="qa-badges">
           <span class="q-badge">#${globalNum}</span>
@@ -3825,19 +4084,17 @@
           <span class="sec-mini-pill">Multi-Select: ${multiRight}/${multiTotal}</span>
           <span class="sec-mini-pill">Drag &amp; Drop: ${ddRight}/${ddTotal}</span>
         </div>
-        ${
-          topWeak.length > 0
-            ? `<div style="font-size:12.5px;color:#cbd5e1;"><strong>Topics to Review:</strong> ${topWeak
-                .map(([sub, cnt]) => `${escapeHtml(sub)} (${cnt} missed)`)
-                .join(" &bull; ")}</div>`
-            : `<div style="font-size:13px;color:#86efac;"><strong>Perfect score!</strong> Every question in this section exam was answered correctly.</div>`
+        ${topWeak.length > 0
+          ? `<div style="font-size:12.5px;color:#cbd5e1;"><strong>Topics to Review:</strong> ${topWeak
+            .map(([sub, cnt]) => `${escapeHtml(sub)} (${cnt} missed)`)
+            .join(" &bull; ")}</div>`
+          : `<div style="font-size:13px;color:#86efac;"><strong>Perfect score!</strong> Every question in this section exam was answered correctly.</div>`
         }
         <div class="sec-results-actions">
-          ${
-            correctCount < total
-              ? '<button type="button" class="btn btn-primary btn-sm" id="secResWrongBtn">Review Missed Questions</button>'
-              : ""
-          }
+          ${correctCount < total
+          ? '<button type="button" class="btn btn-primary btn-sm" id="secResWrongBtn">Review Missed Questions</button>'
+          : ""
+        }
           <button type="button" class="btn btn-secondary btn-sm" id="secResRetakeBtn">Configure New Section Exam</button>
           <button type="button" class="btn btn-secondary btn-sm" id="secResBackBtn">Back to All 6 Sections</button>
         </div>
@@ -4022,6 +4279,370 @@
     }
   }, 1000);
 
+  // ============================================================================
+  // REAL CCNA PROCTORED EXAM (6 LABS + 60 QUESTIONS, ZERO ANSWERS, SCREEN LOCK)
+  // ============================================================================
+  const PROCTOR_60_QUOTAS = { "1.0": 12, "2.0": 12, "3.0": 15, "4.0": 6, "5.0": 9, "6.0": 6 };
+
+  function renderRealExamLobby() {
+    const bpEl = document.getElementById("proctorBlueprintList");
+    if (bpEl) {
+      bpEl.innerHTML = BLUEPRINT.map((b) => {
+        const qCount = PROCTOR_60_QUOTAS[b.code] || 6;
+        return `
+        <div class="bp-row">
+          <div class="bp-top">
+            <span><strong>${escapeHtml(b.name)}</strong></span>
+            <span class="mono text-cisco">${b.weight}% &bull; ${qCount} Questions</span>
+          </div>
+          <div class="bp-bar-track"><div class="bp-bar-fill" style="width:${b.weight * 3.5}%"></div></div>
+        </div>`;
+      }).join("");
+    }
+
+    const hist = loadProctorHistory();
+    const statsEl = document.getElementById("proctorHistoryStats");
+    if (statsEl) {
+      const passes = hist.filter((h) => h.passed).length;
+      statsEl.textContent = hist.length ? `${hist.length} Attempt${hist.length === 1 ? "" : "s"} • ${passes} Passed` : "0 Attempts";
+    }
+
+    const listEl = document.getElementById("proctorHistoryList");
+    if (listEl) {
+      if (hist.length === 0) {
+        listEl.innerHTML = `<div class="history-row"><div><strong>No proctored attempts yet</strong><div class="history-meta">Check the agreement box above and launch a locked 6-lab + 60-question exam.</div></div></div>`;
+      } else {
+        listEl.innerHTML = hist
+          .slice(0, 8)
+          .map((h) => {
+            const pillCls = h.terminated ? "fail" : h.passed ? "pass" : "fail";
+            const pillLabel = h.terminated ? "LOCKOUT" : h.passed ? "PASS" : "FAIL";
+            const integrityText = h.violations === 0 ? "Clean (0 violations)" : `${h.violations}/3 violations`;
+            return `
+            <div class="history-row">
+              <div>
+                <strong>Proctored #${h.attempt} &mdash; ${h.scaledScore} / 1000</strong>
+                <div class="history-meta">${escapeHtml(h.date)} &bull; Labs: ${h.labsSolved}/${h.labsTotal} &bull; Qs: ${h.correctMcq}/${h.totalQ || 60} &bull; ${escapeHtml(integrityText)}</div>
+              </div>
+              <span class="pass-pill ${pillCls}">${pillLabel}</span>
+            </div>`;
+          })
+          .join("");
+      }
+    }
+  }
+
+  function updateProctorViolationUI() {
+    if (!el.proctorViolationPill) return;
+    const v = state.proctorViolations;
+    const maxV = state.proctorMaxViolations;
+    el.proctorViolationPill.textContent = `Violations: ${v} / ${maxV}`;
+    el.proctorViolationPill.className = `proctor-violation-pill ${v === 0 ? "clean" : v === 1 ? "warn" : "danger"}`;
+  }
+
+  function requestExamFullscreen() {
+    const docEl = document.documentElement;
+    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
+    if (req) {
+      try {
+        const p = req.call(docEl);
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch {
+        // ignore fullscreen errors
+      }
+    }
+  }
+
+  function exitExamFullscreen() {
+    const exitFn = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+    if (exitFn && (document.fullscreenElement || document.webkitFullscreenElement)) {
+      try {
+        const p = exitFn.call(document);
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch {
+        // ignore fullscreen exit errors
+      }
+    }
+  }
+
+  function snapshotPracticeSession() {
+    if (state.proctorMode || state.savedPracticeSession) return;
+    state.savedPracticeSession = {
+      attemptNumber: state.attemptNumber,
+      examPhase: state.examPhase,
+      qaUnlocked: state.qaUnlocked,
+      examQuestions: state.examQuestions,
+      examLabs: state.examLabs,
+      currentQIdx: state.currentQIdx,
+      currentLabIdx: state.currentLabIdx,
+      answers: state.answers,
+      flagged: state.flagged,
+      gridFilter: state.gridFilter,
+      showExplanation: state.showExplanation,
+      studyMode: state.studyMode,
+      submitted: state.submitted,
+      secondsRemaining: state.secondsRemaining,
+      simElapsedSeconds: state.simElapsedSeconds,
+      timerPaused: state.timerPaused,
+      ptTool: state.ptTool,
+      ptDeviceTab: state.ptDeviceTab,
+    };
+  }
+
+  function restorePracticeSession() {
+    const snap = state.savedPracticeSession;
+    state.proctorMode = false;
+    state.proctorLocked = false;
+    if (!snap) {
+      startNewExam(true);
+      return;
+    }
+    Object.assign(state, snap);
+    state.savedPracticeSession = null;
+    const studyToggle = document.getElementById("studyModeToggle");
+    if (studyToggle) studyToggle.checked = state.studyMode;
+    el.examTitle.textContent = `CCNA 200-301 Practice Exam #${state.attemptNumber} — Part 2: Written Q&A`;
+    el.timerDisplay.textContent = formatTime(state.secondsRemaining);
+    el.pauseTimerBtn.classList.toggle("paused", state.timerPaused);
+    el.modeStatusLabel.textContent = state.submitted ? "Graded" : state.studyMode ? "Active (Study)" : "Active (Strict)";
+    const ddInExam = state.examQuestions.filter((q) => q.type === "drag-drop").length;
+    if (el.ddFilterChip) el.ddFilterChip.textContent = `Drag & Drop (${ddInExam})`;
+    setExamPhase(state.examPhase);
+    updateProgressIndicators();
+  }
+
+  function unlockProctorMode() {
+    state.proctorLocked = false;
+    document.body.classList.remove("proctor-locked");
+    if (el.proctorTopBar) el.proctorTopBar.classList.add("hidden");
+    if (el.proctorLockOverlay) el.proctorLockOverlay.classList.add("hidden");
+    if (el.proctorConfirmModal) el.proctorConfirmModal.classList.add("hidden");
+    exitExamFullscreen();
+  }
+
+  function startProctoredExam() {
+    snapshotPracticeSession();
+
+    state.proctorMode = true;
+    state.proctorLocked = true;
+    state.proctorViolations = 0;
+    state.proctorViolationLog = [];
+    state.proctorLastViolationAt = 0;
+    state.proctorGraceUntil = Date.now() + 1800;
+    state.proctorStartedAt = Date.now();
+
+    state.examQuestions = drawWeightedQuestions(60);
+    state.examLabs = draw6Labs();
+    state.currentQIdx = 0;
+    state.currentLabIdx = 0;
+    state.answers = {};
+    state.flagged = new Set();
+    state.gridFilter = "all";
+    state.showExplanation = false;
+    state.studyMode = false;
+    state.submitted = false;
+    state.qaUnlocked = false;
+    state.examPhase = "labs";
+    state.secondsRemaining = 2 * 3600;
+    state.simElapsedSeconds = 0;
+    state.timerPaused = false;
+    state.ptTool = "select";
+    state.ptDeviceTab = "cli";
+    state.ddSelectedItemId = null;
+
+    const ddInExam = state.examQuestions.filter((q) => q.type === "drag-drop").length;
+    if (el.ddFilterChip) el.ddFilterChip.textContent = `Drag & Drop (${ddInExam})`;
+    el.examTitle.textContent = "CCNA 200-301 Proctored Exam — Part 2: Written Q&A (60 Questions)";
+    el.timerDisplay.textContent = formatTime(state.secondsRemaining);
+    if (el.proctorTimerDisplay) el.proctorTimerDisplay.textContent = formatTime(state.secondsRemaining);
+    el.modeStatusLabel.textContent = "Proctored (Locked)";
+    updateProctorViolationUI();
+
+    document.body.classList.add("proctor-locked");
+    if (el.proctorTopBar) el.proctorTopBar.classList.remove("hidden");
+    if (el.proctorLockOverlay) el.proctorLockOverlay.classList.add("hidden");
+
+    // Switch into exam view before locking
+    state.activeView = "mock-exams";
+    document.querySelectorAll(".view-section").forEach((v) => v.classList.add("hidden"));
+    const mockView = document.getElementById("view-mock-exams");
+    if (mockView) mockView.classList.remove("hidden");
+    setExamPhase("labs");
+    requestExamFullscreen();
+    showToast("Proctored Exam Locked: 6 Labs + 60 Questions. Zero answers & Fullscreen active.");
+  }
+
+  function recordProctorViolation(reason) {
+    if (!state.proctorLocked || state.submitted) return;
+    const now = Date.now();
+    if (now < state.proctorGraceUntil) return;
+    // Deduplicate simultaneous blur + visibilitychange + fullscreenchange events within 1.5s
+    if (now - state.proctorLastViolationAt < 1500) return;
+
+    state.proctorLastViolationAt = now;
+    state.proctorViolations += 1;
+    state.proctorViolationLog.push({
+      strike: state.proctorViolations,
+      reason,
+      time: new Date().toLocaleTimeString(),
+    });
+    updateProctorViolationUI();
+
+    if (state.proctorViolations >= state.proctorMaxViolations) {
+      gradeAndSubmitExam({ terminatedByProctor: true });
+      return;
+    }
+
+    const remaining = state.proctorMaxViolations - state.proctorViolations;
+    if (el.proctorLockReason) el.proctorLockReason.textContent = reason;
+    if (el.proctorStrikeCount) el.proctorStrikeCount.textContent = `Violation ${state.proctorViolations} of ${state.proctorMaxViolations}`;
+    if (el.proctorStrikeHint) {
+      el.proctorStrikeHint.textContent =
+        remaining === 1
+          ? "FINAL WARNING: 1 more violation will immediately terminate and submit your exam."
+          : `${remaining} violations remaining before automatic exam termination.`;
+    }
+    if (el.proctorLockOverlay) el.proctorLockOverlay.classList.remove("hidden");
+  }
+
+  // Proctor Lobby & Modal Event Bindings
+  if (el.proctorAgreeCheck && el.startProctorExamBtn) {
+    el.proctorAgreeCheck.addEventListener("change", () => {
+      el.startProctorExamBtn.disabled = !el.proctorAgreeCheck.checked;
+    });
+    el.startProctorExamBtn.addEventListener("click", () => {
+      if (!el.proctorAgreeCheck.checked) return;
+      startProctoredExam();
+    });
+  }
+
+  if (el.proctorResumeFsBtn) {
+    el.proctorResumeFsBtn.addEventListener("click", () => {
+      state.proctorGraceUntil = Date.now() + 1500;
+      requestExamFullscreen();
+      if (el.proctorLockOverlay) el.proctorLockOverlay.classList.add("hidden");
+    });
+  }
+
+  if (el.proctorForceSubmitBtn) {
+    el.proctorForceSubmitBtn.addEventListener("click", () => {
+      gradeAndSubmitExam();
+    });
+  }
+
+  if (el.proctorSubmitBtn) {
+    el.proctorSubmitBtn.addEventListener("click", () => {
+      if (!el.proctorConfirmModal) {
+        gradeAndSubmitExam();
+        return;
+      }
+      const qTotal = state.examQuestions.length || 60;
+      const qDone = answeredQuestionsCount();
+      const savedLabs = state.examLabs.filter((item) => {
+        const dList = getLabDeviceList(item);
+        return dList.length > 0 && dList.every((d) => item.savedDevices && item.savedDevices.has(d));
+      }).length;
+      if (el.proctorConfirmBody) {
+        el.proctorConfirmBody.innerHTML = `
+          <p style="font-size:13.5px;color:#e2e8f0;line-height:1.6;margin:0 0 12px;">
+            Once submitted, your exam will be graded immediately and Fullscreen Lockdown will end.
+          </p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="padding:10px 12px;border-radius:8px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.2);">
+              <div style="font-size:11px;color:#94a3b8;">Labs Saved</div>
+              <strong class="mono" style="font-size:16px;color:#38bdf8;">${savedLabs} / ${state.examLabs.length}</strong>
+            </div>
+            <div style="padding:10px 12px;border-radius:8px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.2);">
+              <div style="font-size:11px;color:#94a3b8;">Questions Answered</div>
+              <strong class="mono" style="font-size:16px;color:#38bdf8;">${qDone} / ${qTotal}</strong>
+            </div>
+          </div>
+        `;
+      }
+      el.proctorConfirmModal.classList.remove("hidden");
+    });
+  }
+
+  if (el.proctorCancelSubmitBtn) {
+    el.proctorCancelSubmitBtn.addEventListener("click", () => {
+      if (el.proctorConfirmModal) el.proctorConfirmModal.classList.add("hidden");
+    });
+  }
+
+  if (el.proctorConfirmSubmitBtn) {
+    el.proctorConfirmSubmitBtn.addEventListener("click", () => {
+      if (el.proctorConfirmModal) el.proctorConfirmModal.classList.add("hidden");
+      gradeAndSubmitExam();
+    });
+  }
+
+  // Proctor Anti-Cheat Listeners (active ONLY while state.proctorLocked === true)
+  document.addEventListener("fullscreenchange", () => {
+    if (state.proctorLocked && !state.submitted && !document.fullscreenElement) {
+      recordProctorViolation("Exited Fullscreen Lockdown (pressed Esc or left fullscreen).");
+    }
+  });
+  document.addEventListener("webkitfullscreenchange", () => {
+    if (state.proctorLocked && !state.submitted && !document.webkitFullscreenElement) {
+      recordProctorViolation("Exited Fullscreen Lockdown.");
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (state.proctorLocked && !state.submitted && document.hidden) {
+      recordProctorViolation("Switched browser tab or minimized the exam window.");
+    }
+  });
+  window.addEventListener("blur", () => {
+    if (!state.proctorLocked || state.submitted) return;
+    setTimeout(() => {
+      if (state.proctorLocked && !state.submitted && !document.hasFocus()) {
+        recordProctorViolation("Left the exam window (switched application or clicked outside).");
+      }
+    }, 200);
+  });
+  document.addEventListener("contextmenu", (e) => {
+    if (state.proctorLocked) {
+      e.preventDefault();
+      showToast("Right-click is disabled during a Proctored CCNA Exam.");
+    }
+  });
+  document.addEventListener("copy", (e) => {
+    if (state.proctorLocked) {
+      e.preventDefault();
+      showToast("Copying exam content is disabled in Proctored Mode.");
+    }
+  });
+  document.addEventListener("cut", (e) => {
+    if (state.proctorLocked) {
+      e.preventDefault();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!state.proctorLocked) return;
+    const key = String(e.key || "").toLowerCase();
+    const ctrl = e.ctrlKey || e.metaKey;
+    const isCliInput = document.activeElement === el.cliHiddenInput;
+    if (
+      key === "f12" ||
+      key === "f3" ||
+      (ctrl && e.shiftKey && (key === "i" || key === "j" || key === "c")) ||
+      (ctrl && (key === "u" || key === "f" || key === "g" || key === "p" || key === "s" || key === "c")) ||
+      (ctrl && !isCliInput && (key === "a" || key === "v"))
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      showToast("Search, copy, print, and developer shortcuts are locked during the exam.");
+    }
+  });
+  window.addEventListener("beforeunload", (e) => {
+    if (state.proctorLocked && !state.submitted) {
+      e.preventDefault();
+      e.returnValue = "A Proctored CCNA Exam is currently in progress.";
+      return e.returnValue;
+    }
+  });
+
   // Boot Exam -> Part 1: Lab 1 of 6 (Cisco Packet Tracer)
   startNewExam(true);
+  renderRealExamLobby();
 })();

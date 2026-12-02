@@ -1897,3 +1897,433 @@ button.lab-inst-tag:hover {
     margin-left: 0;
   }
 }
+
+/* ============================================================================
+   REAL CCNA PROCTORED EXAM (6L+60Q ZERO-ANSWER + SCREEN LOCKDOWN)
+   ============================================================================ */
+.nav-pill-proctor {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+.nav-item-proctor.active .nav-icon {
+  color: #f87171;
+}
+.nav-item-proctor.active::before {
+  background: #ef4444;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+}
+
+.proctor-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.48);
+}
+
+.proctor-hero {
+  padding: 22px 24px;
+  border-color: rgba(239, 68, 68, 0.32);
+  background: linear-gradient(155deg, rgba(19, 28, 49, 0.94), rgba(15, 23, 42, 0.96) 65%, rgba(69, 10, 10, 0.25));
+}
+.proctor-hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.proctor-hero-stat {
+  min-width: 170px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(9, 14, 27, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.proctor-hero-stat span {
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.proctor-hero-stat strong {
+  font-size: 22px;
+}
+.proctor-hero-stat small {
+  font-size: 11.2px;
+  color: var(--text-muted);
+}
+
+.proctor-spec-grid {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.proctor-spec-card {
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(11, 18, 33, 0.75);
+  border: 1px solid var(--border-subtle);
+}
+.proctor-spec-icon {
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+.proctor-spec-card h3 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  margin-bottom: 5px;
+}
+.proctor-spec-card p {
+  font-size: 12.2px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+  margin: 0;
+}
+.proctor-spec-card code {
+  font-family: var(--font-mono);
+  font-size: 11.2px;
+  color: #7dd3fc;
+}
+
+.proctor-launch-panel {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 16px;
+  align-items: stretch;
+}
+.proctor-rules-box {
+  padding: 15px 16px;
+  border-radius: 10px;
+  background: rgba(9, 14, 27, 0.7);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+.proctor-rules-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fca5a5;
+  margin-bottom: 8px;
+}
+.proctor-rules-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12.6px;
+  line-height: 1.55;
+  color: #e2e8f0;
+}
+.proctor-rules-list code {
+  font-family: var(--font-mono);
+  font-size: 11.4px;
+  color: #7dd3fc;
+}
+
+.proctor-start-box {
+  padding: 16px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+}
+.proctor-agree-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12.8px;
+  line-height: 1.55;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+.proctor-agree-label input {
+  margin-top: 3px;
+  width: 17px;
+  height: 17px;
+  accent-color: #ef4444;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.proctor-start-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 9px;
+  font-size: 13.8px;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  border: 1px solid rgba(248, 113, 113, 0.65);
+  box-shadow: 0 6px 20px rgba(220, 38, 38, 0.35);
+  transition: all 0.16s ease;
+}
+.proctor-start-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(239, 68, 68, 0.45);
+}
+.proctor-start-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.proctor-browser-note {
+  margin: 0;
+  font-size: 11.4px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* Active Proctored Top Security Bar */
+.proctor-topbar {
+  height: 58px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(90deg, rgba(69, 10, 10, 0.96), rgba(15, 23, 42, 0.98) 45%, rgba(15, 23, 42, 0.98));
+  border-bottom: 2px solid rgba(239, 68, 68, 0.6);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.proctor-tb-left,
+.proctor-tb-center,
+.proctor-tb-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.proctor-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #fecaca;
+  font-size: 11.4px;
+  letter-spacing: 0.04em;
+}
+.proctor-pulse {
+  animation: proctorPulse 1.4s ease-in-out infinite;
+}
+@keyframes proctorPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); opacity: 1; }
+  50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); opacity: 0.65; }
+}
+.proctor-spec-chip {
+  font-size: 12px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+.proctor-violation-pill {
+  font-size: 11.8px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+}
+.proctor-violation-pill.clean {
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+.proctor-violation-pill.warn {
+  background: rgba(249, 115, 22, 0.22);
+  color: #fdba74;
+  border: 1px solid rgba(249, 115, 22, 0.55);
+}
+.proctor-violation-pill.danger {
+  background: rgba(239, 68, 68, 0.26);
+  color: #fecaca;
+  border: 1px solid rgba(239, 68, 68, 0.7);
+}
+.proctor-clock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(11, 18, 33, 0.92);
+  border: 1px solid rgba(249, 115, 22, 0.5);
+  color: #fed7aa;
+  font-size: 12px;
+}
+.proctor-clock-pill strong {
+  color: #fb923c;
+  font-size: 13px;
+}
+.proctor-progress-chip {
+  font-size: 11.8px;
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.proctor-end-btn {
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 12.4px;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  border: 1px solid rgba(248, 113, 113, 0.6);
+}
+.proctor-end-btn:hover {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+}
+
+/* Fullscreen Proctor Lockdown Enforcement */
+body.proctor-locked .app-shell {
+  grid-template-columns: 1fr !important;
+}
+body.proctor-locked .sidebar,
+body.proctor-locked .topbar,
+body.proctor-locked #ptShowConfigsBtn,
+body.proctor-locked #ptRevealConfigsBtn,
+body.proctor-locked .pt-stuck-bar,
+body.proctor-locked #ptCorrectConfigsBox,
+body.proctor-locked #cliSolutionBtn,
+body.proctor-locked #explainToggle,
+body.proctor-locked #explanationBox {
+  display: none !important;
+}
+body.proctor-locked #view-mock-exams {
+  user-select: none;
+  -webkit-user-select: none;
+}
+body.proctor-locked .cli-body,
+body.proctor-locked #cliHiddenInput {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Proctor Violation Screen Lockout Overlay */
+.proctor-lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(3, 7, 18, 0.92);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+.proctor-lock-overlay.hidden {
+  display: none;
+}
+.proctor-lock-card {
+  width: 100%;
+  max-width: 490px;
+  padding: 28px 26px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(30, 14, 24, 0.98), rgba(15, 23, 42, 0.99));
+  border: 1.5px solid rgba(239, 68, 68, 0.65);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78), 0 0 40px rgba(239, 68, 68, 0.22);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.proctor-lock-icon {
+  font-size: 40px;
+  line-height: 1;
+}
+.proctor-lock-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: #ffffff;
+}
+.proctor-lock-reason {
+  margin: 0;
+  font-size: 13.8px;
+  line-height: 1.55;
+  color: #fecaca;
+}
+.proctor-strike-box {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.proctor-strike-box span {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 800;
+  color: #fca5a5;
+}
+.proctor-strike-box small {
+  font-size: 11.8px;
+  color: #e2e8f0;
+}
+.proctor-lock-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 4px;
+}
+
+.proctor-integrity-banner {
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 12.8px;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+.proctor-integrity-banner.clean {
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.38);
+  color: #bbf7d0;
+}
+.proctor-integrity-banner.flagged {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fecaca;
+}
+
+@media (max-width: 1080px) {
+  .proctor-spec-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .proctor-launch-panel {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 640px) {
+  .proctor-spec-grid {
+    grid-template-columns: 1fr;
+  }
+}

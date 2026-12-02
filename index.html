@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CCNA 200-301 — Cisco Packet Tracer Lab &amp; 100Q Exam Simulator</title>
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
 </head>
 <body>
   <div class="app-shell">
@@ -47,6 +47,16 @@
           </svg>
           <span>Mock Exams</span>
           <span class="nav-pill" id="sidebarExamPill">6L+100Q</span>
+        </button>
+
+        <button class="nav-item nav-item-proctor" data-view="real-exam">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+            <rect x="4" y="9" width="12" height="8" rx="2" />
+            <path d="M7 9V6.5a3 3 0 0 1 6 0V9" stroke-linecap="round" />
+            <circle cx="10" cy="13" r="1.2" fill="currentColor" />
+          </svg>
+          <span>Real CCNA Exam</span>
+          <span class="nav-pill nav-pill-proctor">6L+60Q</span>
         </button>
 
         <button class="nav-item" data-view="sections">
@@ -107,6 +117,28 @@
 
     <!-- Main Container -->
     <div class="main-container">
+      <!-- Proctored Lockdown Security Bar (Shown ONLY during active Real CCNA Exam) -->
+      <div class="proctor-topbar hidden" id="proctorTopBar" role="region" aria-label="Proctored Exam Security Bar">
+        <div class="proctor-tb-left">
+          <span class="proctor-live-pill">
+            <span class="dot dot-red proctor-pulse"></span>
+            <strong>PROCTORED EXAM LOCKED</strong>
+          </span>
+          <span class="proctor-spec-chip">6 Labs + 60 Questions &bull; No Answers</span>
+        </div>
+        <div class="proctor-tb-center">
+          <span class="proctor-violation-pill clean" id="proctorViolationPill">Violations: 0 / 3</span>
+          <span class="proctor-clock-pill" title="Strict Countdown — Cannot Pause">
+            <span>Time Left:</span>
+            <strong id="proctorTimerDisplay" class="mono">02:00:00</strong>
+          </span>
+          <span class="proctor-progress-chip mono" id="proctorProgressChip">Labs: 0/6 &bull; Qs: 0/60</span>
+        </div>
+        <div class="proctor-tb-right">
+          <button type="button" class="btn proctor-end-btn" id="proctorSubmitBtn">End &amp; Submit Exam</button>
+        </div>
+      </div>
+
       <!-- Top Header -->
       <header class="topbar">
         <div class="topbar-left">
@@ -468,6 +500,94 @@
           </div>
         </section>
       </main>
+
+      <!-- VIEW 1B: REAL CCNA EXAM (Proctored Zero-Answer + Screen Lockdown: 6 Labs + 60 Questions) -->
+      <section class="page-view view-section hidden" id="view-real-exam" aria-label="Real CCNA Proctored Exam">
+        <div class="proctor-hero panel">
+          <div class="proctor-hero-top">
+            <div>
+              <div class="eyebrow-row">
+                <span class="proctor-badge">PEARSON VUE STYLE LOCKDOWN</span>
+                <span class="domain-badge">CCNA 200-301</span>
+              </div>
+              <h1 class="page-h1" style="margin-top: 8px;">Real CCNA Proctored Exam</h1>
+              <p class="page-sub" style="margin-top: 4px; max-width: 720px;">
+                Simulate actual certification test conditions: <strong>6 hands-on Packet Tracer labs</strong> and <strong>60 officially weighted questions</strong> with <strong>zero answers, zero hints</strong>, and automatic Fullscreen screen lockdown.
+              </p>
+            </div>
+            <div class="proctor-hero-stat">
+              <span>Passing Score</span>
+              <strong class="mono text-cisco">825 / 1000</strong>
+              <small>Scale 300–1000 &bull; 120 Min</small>
+            </div>
+          </div>
+
+          <div class="proctor-spec-grid">
+            <div class="proctor-spec-card">
+              <div class="proctor-spec-icon">🖥️</div>
+              <h3>6 Multi-Device Labs</h3>
+              <p>Real Cisco IOS CLI with mandatory config save (<code>wr</code> / <code>copy run start</code>). <strong>Show Configs &amp; Solution buttons are removed.</strong></p>
+            </div>
+            <div class="proctor-spec-card">
+              <div class="proctor-spec-icon">📝</div>
+              <h3>60 Weighted Questions</h3>
+              <p>Exact CCNA domain weights (12 / 12 / 15 / 6 / 9 / 6) including 9 Drag &amp; Drops. <strong>No explanations or answer reveals.</strong></p>
+            </div>
+            <div class="proctor-spec-card">
+              <div class="proctor-spec-icon">⏱️</div>
+              <h3>120-Minute Strict Clock</h3>
+              <p>Continuous exam timer with <strong>no pause allowed</strong>. Automatically grades and submits if the clock reaches 00:00:00.</p>
+            </div>
+            <div class="proctor-spec-card">
+              <div class="proctor-spec-icon">🔒</div>
+              <h3>Screen Auto-Lock Guard</h3>
+              <p>Forces Fullscreen, hides all tabs/notes, blocks right-click/copy/search/DevTools, and auto-submits after <strong>3 screen-exit violations</strong>.</p>
+            </div>
+          </div>
+
+          <div class="proctor-launch-panel">
+            <div class="proctor-rules-box">
+              <div class="proctor-rules-title">Strict Lockdown Rules</div>
+              <ul class="proctor-rules-list">
+                <li><strong>Auto-Fullscreen Lock:</strong> Clicking Start immediately locks the exam into Fullscreen and hides the sidebar so you cannot access Study Materials, Sections, or Virtual Labs.</li>
+                <li><strong>Anti-Search &amp; Anti-Switch:</strong> Switching tabs, pressing <code>Alt+Tab</code>, minimizing, or exiting Fullscreen blurs the exam and records a security strike. <strong>3 strikes automatically end and submit your exam.</strong></li>
+                <li><strong>Blocked Shortcuts:</strong> Right-click, copying question text, <code>Ctrl+F</code> search, printing, and DevTools shortcuts are disabled during the attempt.</li>
+                <li><strong>Official Score Report Only:</strong> Just like Pearson VUE, no answer keys are shown during or after the attempt — you receive your scaled score (300–1000), lab count, domain breakdown, and integrity badge.</li>
+              </ul>
+            </div>
+
+            <div class="proctor-start-box">
+              <label class="proctor-agree-label">
+                <input type="checkbox" id="proctorAgreeCheck" />
+                <span>I agree to take this <strong>6-Lab + 60-Question CCNA Exam</strong> under Fullscreen Lockdown with no external search or answer aids.</span>
+              </label>
+              <button type="button" class="btn proctor-start-btn" id="startProctorExamBtn" disabled>
+                <span>🔒 Start Locked CCNA Exam (Enter Fullscreen)</span>
+              </button>
+              <p class="proctor-browser-note">Close other tabs and apps before starting. Leaving this screen will immediately trigger a violation lock.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-two-col" style="margin-top: 16px;">
+          <div class="panel card-pad">
+            <h2 class="card-h2">60-Question Exam Blueprint</h2>
+            <p class="card-desc">Every proctored attempt draws 6 unique labs and 60 balanced unseen questions matching official Cisco 200-301 weights.</p>
+            <div class="blueprint-list" id="proctorBlueprintList"></div>
+          </div>
+
+          <div class="panel card-pad">
+            <div class="page-header-row" style="margin-bottom: 8px;">
+              <div>
+                <h2 class="card-h2">Proctored Exam History</h2>
+                <p class="card-desc" style="margin-bottom: 0;">Your locked exam results and integrity status.</p>
+              </div>
+              <span class="lab-badge" id="proctorHistoryStats">0 Attempts</span>
+            </div>
+            <div id="proctorHistoryList" class="history-list"></div>
+          </div>
+        </div>
+      </section>
 
       <!-- VIEW 2: DASHBOARD -->
       <section class="page-view view-section hidden" id="view-dashboard">
@@ -941,6 +1061,45 @@ line vty 0 15 -&gt; login local | transport input ssh</pre>
         </div>
       </section>
 
+      <!-- Proctored Exam Lockout Overlay (Blurs screen on Fullscreen exit / Tab switch / Focus loss) -->
+      <div class="proctor-lock-overlay hidden" id="proctorLockOverlay" role="alertdialog" aria-modal="true" aria-labelledby="proctorLockTitle">
+        <div class="proctor-lock-card">
+          <div class="proctor-lock-icon">⚠️</div>
+          <span class="proctor-badge">SECURITY VIOLATION DETECTED</span>
+          <h2 id="proctorLockTitle" class="proctor-lock-title">Exam Screen Locked</h2>
+          <p class="proctor-lock-reason" id="proctorLockReason">You exited Fullscreen Lockdown or left the exam window.</p>
+          <div class="proctor-strike-box">
+            <span id="proctorStrikeCount">Violation 1 of 3</span>
+            <small id="proctorStrikeHint">Reaching 3 violations will automatically terminate and submit your exam.</small>
+          </div>
+          <div class="proctor-lock-actions">
+            <button type="button" class="btn proctor-start-btn" id="proctorResumeFsBtn">🔒 Re-enter Fullscreen &amp; Resume Exam</button>
+            <button type="button" class="btn btn-secondary" id="proctorForceSubmitBtn">End &amp; Submit Exam Now</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Proctored Exam Submit Confirmation Modal -->
+      <div class="modal-backdrop hidden" id="proctorConfirmModal" role="dialog" aria-modal="true" aria-labelledby="proctorConfirmTitle">
+        <div class="modal-card" style="max-width: 480px;">
+          <div class="modal-header">
+            <div>
+              <span class="proctor-badge">CONFIRM FINAL SUBMISSION</span>
+              <h2 id="proctorConfirmTitle" class="exam-title" style="margin-top:6px;">Submit Proctored CCNA Exam?</h2>
+            </div>
+          </div>
+          <div class="modal-body" id="proctorConfirmBody">
+            <p style="font-size: 13.5px; color: #e2e8f0; line-height: 1.6; margin: 0;">
+              Once submitted, your exam will be graded immediately and Fullscreen Lockdown will end.
+            </p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" id="proctorCancelSubmitBtn">Return to Exam</button>
+            <button type="button" class="btn proctor-end-btn" id="proctorConfirmSubmitBtn">Yes, Submit Final Exam</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Exam Submission Score Modal -->
       <div class="modal-backdrop hidden" id="scoreModal" role="dialog" aria-modal="true" aria-labelledby="scoreModalTitle">
         <div class="modal-card">
@@ -975,6 +1134,6 @@ line vty 0 15 -&gt; login local | transport input ssh</pre>
   <script src="data/questions_custom.js?v=15"></script>
   <script src="data/labs.js?v=15"></script>
   <script src="data/labs_enterprise.js?v=15"></script>
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

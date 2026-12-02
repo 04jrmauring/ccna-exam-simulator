@@ -3131,3 +3131,185 @@ body.proctor-locked #cliHiddenInput {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   CISCO WLC WEB GUI QUESTION EXHIBITS (Inside Mock, Real & Section Exams)
+   ============================================================================ */
+.exhibit-wlc-gui {
+  margin: 10px 12px 12px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: #0c1425;
+  box-shadow: 0 8px 22px rgba(2, 6, 23, 0.5);
+}
+.ewlc-topbar {
+  background: linear-gradient(90deg, #034e7b, #0284c7);
+  padding: 7px 12px 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ewlc-brand {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+  padding: 2px 7px;
+  margin-bottom: 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.ewlc-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.ewlc-tab {
+  font-size: 10.2px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 5px 5px 0 0;
+  color: #e0f2fe;
+  background: rgba(7, 15, 31, 0.32);
+}
+.ewlc-tab.active {
+  background: #0c1425;
+  color: #38bdf8;
+}
+.ewlc-save-pill {
+  font-size: 10.2px;
+  font-weight: 700;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-bottom: 5px;
+}
+.ewlc-crumb-bar {
+  padding: 6px 12px;
+  background: #080f1d;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.4px;
+  font-weight: 700;
+  color: #bae6fd;
+}
+.ewlc-apply-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: #0284c7;
+  color: #ffffff;
+}
+.ewlc-content {
+  padding: 12px;
+}
+.ewlc-subtabs {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+}
+.ewlc-subtab {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid var(--border-subtle);
+  color: #94a3b8;
+}
+.ewlc-subtab.active {
+  background: rgba(0, 188, 235, 0.2);
+  border-color: var(--cisco-cyan);
+  color: #ffffff;
+}
+.ewlc-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ewlc-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 240px) 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+.ewlc-row.highlight {
+  background: rgba(249, 115, 22, 0.14);
+  border-color: rgba(249, 115, 22, 0.55);
+}
+.ewlc-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+.ewlc-row.highlight .ewlc-label {
+  color: #fed7aa;
+}
+.ewlc-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #f8fafc;
+}
+.ewlc-input-box {
+  font-family: var(--font-mono);
+  font-size: 11.8px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: #060b14;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+}
+.ewlc-select-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 170px;
+  font-family: var(--font-mono);
+  font-size: 11.8px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: #060b14;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+.ewlc-caret {
+  color: #94a3b8;
+  font-size: 10px;
+}
+.ewlc-chk {
+  font-size: 15px;
+  line-height: 1;
+  color: #94a3b8;
+}
+.ewlc-chk.checked {
+  color: #4ade80;
+}
+.ewlc-val {
+  font-size: 12px;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .ewlc-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

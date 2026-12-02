@@ -2000,10 +2000,83 @@
     return `<div class="exhibit-topo-wrap"><svg class="exhibit-topo-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Network topology diagram">${svgParts.join("")}</svg></div>`;
   }
 
+  function renderExhibitWlcGui(gui) {
+    if (!gui) return "";
+    const topTabs = ["MONITOR", "WLANs", "CONTROLLER", "WIRELESS", "SECURITY", "MANAGEMENT", "COMMANDS"];
+    const activeTab = String(gui.activeTab || "WLANs").toUpperCase();
+    const tabsHtml = topTabs
+      .map(
+        (t) =>
+          `<span class="ewlc-tab${t.toUpperCase() === activeTab ? " active" : ""}">${escapeHtml(t)}</span>`
+      )
+      .join("");
+
+    const subtabsHtml =
+      Array.isArray(gui.subtabs) && gui.subtabs.length
+        ? `<div class="ewlc-subtabs">${gui.subtabs
+            .map(
+              (st) =>
+                `<span class="ewlc-subtab${st === gui.activeSubtab ? " active" : ""}">${escapeHtml(st)}</span>`
+            )
+            .join("")}</div>`
+        : "";
+
+    let bodyHtml = "";
+    if (Array.isArray(gui.fields) && gui.fields.length) {
+      const rows = gui.fields
+        .map((f) => {
+          let ctrl = "";
+          if (f.type === "checkbox") {
+            ctrl = `<span class="ewlc-chk${f.checked ? " checked" : ""}">${f.checked ? "☑" : "☐"}</span> <span class="ewlc-val">${escapeHtml(f.value)}</span>`;
+          } else if (f.type === "select") {
+            ctrl = `<span class="ewlc-select-box"><span>${escapeHtml(f.value)}</span><span class="ewlc-caret">▾</span></span>`;
+          } else {
+            ctrl = `<span class="ewlc-input-box">${escapeHtml(f.value)}</span>`;
+          }
+          return `
+            <div class="ewlc-row${f.highlight ? " highlight" : ""}">
+              <span class="ewlc-label">${escapeHtml(f.label)}</span>
+              <span class="ewlc-control">${ctrl}</span>
+            </div>`;
+        })
+        .join("");
+      bodyHtml += `<div class="ewlc-form">${rows}</div>`;
+    }
+
+    if (gui.table && Array.isArray(gui.table.headers) && Array.isArray(gui.table.rows)) {
+      const ths = gui.table.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
+      const trs = gui.table.rows
+        .map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join("")}</tr>`)
+        .join("");
+      bodyHtml += `<div class="exhibit-table-wrap" style="margin-top:8px;"><table class="exhibit-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div>`;
+    }
+
+    return `
+      <div class="exhibit-wlc-gui" role="region" aria-label="Cisco WLC Web GUI Exhibit">
+        <div class="ewlc-topbar">
+          <span class="ewlc-brand">CISCO WLC</span>
+          <div class="ewlc-tabs">${tabsHtml}</div>
+          <span class="ewlc-save-pill">Save Configuration</span>
+        </div>
+        <div class="ewlc-crumb-bar">
+          <span>${escapeHtml(gui.breadcrumb || "Cisco Wireless LAN Controller")}</span>
+          <span class="ewlc-apply-pill">Apply</span>
+        </div>
+        <div class="ewlc-content">
+          ${subtabsHtml}
+          ${bodyHtml}
+        </div>
+      </div>
+    `;
+  }
+
   function buildExhibitHtml(exhibit) {
     if (!exhibit) return "";
     const parts = [];
     parts.push(`<div class="exhibit-header"><span>${escapeHtml(exhibit.title || "Exhibit")}</span><span>CCNA Reference</span></div>`);
+    if (exhibit.wlcGui || exhibit.type === "wlc-gui") {
+      parts.push(renderExhibitWlcGui(exhibit.wlcGui || exhibit));
+    }
     const topoObj = exhibit.topology || (exhibit.type === "topology" && Array.isArray(exhibit.nodes) ? exhibit : null);
     if (topoObj) {
       parts.push(renderExhibitTopologySvg(topoObj));
@@ -3321,6 +3394,8 @@
       if (secState.typeFilter === "multi" && q.type !== "multi") return false;
       if (secState.typeFilter === "drag-drop" && q.type !== "drag-drop") return false;
       if (secState.typeFilter === "exhibit" && !q.exhibit) return false;
+      if (secState.typeFilter === "wlc-gui" && !q.wlcGuiQuestion && !(q.exhibit && q.exhibit.wlcGui)) return false;
+      if (secState.typeFilter === "combined" && !q.combinedSections) return false;
       if (secState.sourceFilter === "custom" && !q.isCustom) return false;
       if (secState.sourceFilter === "core" && q.isCustom) return false;
       const st = secState.progress[q.id] || "unanswered";
@@ -3717,6 +3792,8 @@
       if (subset === "bookmarked" && !secState.bookmarks.has(q.id)) return false;
       if (subset === "drag-drop" && q.type !== "drag-drop") return false;
       if (subset === "exhibit" && !q.exhibit) return false;
+      if (subset === "wlc-gui" && !q.wlcGuiQuestion && !(q.exhibit && q.exhibit.wlcGui)) return false;
+      if (subset === "combined" && !q.combinedSections) return false;
       return true;
     });
   }

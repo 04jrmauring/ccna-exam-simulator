@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CCNA 200-301 — Cisco Packet Tracer Lab &amp; 100Q Exam Simulator</title>
-  <link rel="stylesheet" href="styles.css?v=18" />
+  <link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body>
   <div class="app-shell">
@@ -90,6 +90,7 @@
             <path d="M4 15.5A1.5 1.5 0 0 1 5.5 14H16" />
           </svg>
           <span>Study Materials</span>
+          <span class="nav-count" id="sidebarMaterialsCount">13 Topics</span>
         </button>
 
         <button class="nav-item" data-view="settings">
@@ -889,138 +890,48 @@
         </div>
       </section>
 
-      <!-- VIEW 5: STUDY MATERIALS -->
-      <section class="page-view view-section hidden" id="view-materials">
-        <div class="page-header-row">
-          <div>
-            <h1 class="page-h1">CCNA 200-301 Quick Study Reference</h1>
-            <p class="page-sub">High-yield tables &amp; Cisco IOS command templates for all 11 passer lab topics.</p>
+      <!-- VIEW 5: STUDY MATERIALS (Interactive 12-Topic CCNA 200-301 Study Hub + Dedicated Topic Pages) -->
+      <section class="page-view view-section hidden" id="view-materials" aria-label="CCNA 200-301 Study Materials Hub">
+        <!-- Sub-View A: Study Topics Hub -->
+        <div id="materialsHubView">
+          <div class="page-header-row">
+            <div>
+              <h1 class="page-h1">CCNA 200-301 Study Materials Hub</h1>
+              <p class="page-sub">Click any topic card to open its full interactive study guide with definitions, comparison tables, copyable IOS commands, and exam tips.</p>
+            </div>
           </div>
+
+          <div class="study-hub-toolbar panel">
+            <div class="study-search-wrap">
+              <span class="study-search-icon" aria-hidden="true">🔍</span>
+              <input type="text" id="studySearchInput" class="study-search-input" placeholder="Search any topic, protocol, port, or keyword (e.g. OSPF, BGP, VLAN, ACL, HSRP, Ansible)..." autocomplete="off" />
+            </div>
+            <div class="study-domain-filters" id="studyDomainFilters">
+              <button type="button" class="filter-chip active" data-sdomain="all">All Topics (13)</button>
+              <button type="button" class="filter-chip" data-sdomain="1.0">1.0 Fundamentals</button>
+              <button type="button" class="filter-chip" data-sdomain="2.0">2.0 Network Access</button>
+              <button type="button" class="filter-chip" data-sdomain="3.0">3.0 IP Connectivity</button>
+              <button type="button" class="filter-chip" data-sdomain="4.0">4.0 IP Services</button>
+              <button type="button" class="filter-chip" data-sdomain="5.0">5.0 Security</button>
+              <button type="button" class="filter-chip" data-sdomain="6.0">6.0 Automation</button>
+            </div>
+          </div>
+
+          <div class="study-topics-grid" id="studyTopicsGrid"></div>
         </div>
-        <div class="materials-grid">
-          <div class="panel card-pad">
-            <h2 class="card-h2">Administrative Distances</h2>
-            <table class="ref-table">
-              <thead><tr><th>Route Source</th><th>Default AD</th></tr></thead>
-              <tbody>
-                <tr><td>Directly Connected</td><td class="mono text-cisco">0</td></tr>
-                <tr><td>Static Route</td><td class="mono text-cisco">1</td></tr>
-                <tr><td>eBGP</td><td class="mono">20</td></tr>
-                <tr><td>Internal EIGRP</td><td class="mono">90</td></tr>
-                <tr><td>OSPF</td><td class="mono">110</td></tr>
-                <tr><td>IS-IS</td><td class="mono">115</td></tr>
-                <tr><td>RIP</td><td class="mono">120</td></tr>
-                <tr><td>External EIGRP</td><td class="mono">170</td></tr>
-                <tr><td>iBGP</td><td class="mono">200</td></tr>
-              </tbody>
-            </table>
+
+        <!-- Sub-View B: Dedicated Full-Page Topic Guide (Opened on Topic Click) -->
+        <div id="materialsTopicView" class="hidden">
+          <div class="study-topic-topbar">
+            <button type="button" class="btn btn-secondary" id="studyBackToHubBtn">&larr; Back to All Study Topics</button>
+            <div class="study-quick-tabs" id="studyQuickTabs" aria-label="Switch Study Topic"></div>
           </div>
 
-          <div class="panel card-pad">
-            <h2 class="card-h2">Syslog Severity Levels (0–7)</h2>
-            <table class="ref-table">
-              <thead><tr><th>Level</th><th>Keyword</th><th>Meaning</th></tr></thead>
-              <tbody>
-                <tr><td class="mono text-red">0</td><td>Emergencies</td><td>System unusable</td></tr>
-                <tr><td class="mono text-red">1</td><td>Alerts</td><td>Immediate action</td></tr>
-                <tr><td class="mono text-orange">2</td><td>Critical</td><td>Critical condition</td></tr>
-                <tr><td class="mono text-orange">3</td><td>Errors</td><td>Error condition</td></tr>
-                <tr><td class="mono text-orange">4</td><td>Warnings</td><td>Warning condition</td></tr>
-                <tr><td class="mono text-cisco">5</td><td>Notifications</td><td>Normal significant</td></tr>
-                <tr><td class="mono text-cisco">6</td><td>Informational</td><td>Informational</td></tr>
-                <tr><td class="mono">7</td><td>Debugging</td><td>Debug messages</td></tr>
-              </tbody>
-            </table>
-          </div>
+          <div id="studyTopicContent"></div>
 
-          <div class="panel card-pad">
-            <h2 class="card-h2">1. Switching, VLANs, STP &amp; CDP/LLDP Cheat Sheet</h2>
-            <pre class="ref-code">! VLAN Creation &amp; Access Port
-vlan 10 -&gt; name SALES
-int fa0/1 -&gt; sw mo ac -&gt; sw ac vl 10
-int fa0/5 -&gt; sw vo vl 20
-
-! 802.1Q Trunk &amp; Native VLAN
-int gi0/1 -&gt; sw mo tr
-  sw tr na vl 99
-  sw tr al vl 10,20
-
-! EtherChannel (LACP &amp; PAgP)
-int range gi0/1 - 2 -&gt; ch 1 mo active (or passive)
-int range gi0/1 - 2 -&gt; ch 2 mo desirable (or auto)
-int po1 -&gt; sw mo tr
-
-! STP Root, PortFast &amp; BPDU Guard
-spanning-tree mode rapid-pvst
-spanning-tree vlan 10 root primary (or secondary)
-int fa0/1 -&gt; spanning-tree portfast
-             spanning-tree bpduguard enable
-
-! CDP &amp; LLDP Control
-cdp run | no cdp run | cdp timer 30 | cdp holdtime 120
-lldp run | lldp timer 30 | lldp holdtime 120
-int gi0/1 -&gt; no cdp enable | lldp transmit | lldp receive</pre>
-          </div>
-
-          <div class="panel card-pad">
-            <h2 class="card-h2">2. Routing &amp; IP Connectivity Cheat Sheet</h2>
-            <pre class="ref-code">! Inter-VLAN: Router-on-a-Stick (ROAS)
-int gi0/0 -&gt; no sh
-int gi0/0.10 -&gt; enc dot1q 10
-  ip add 192.168.10.1 255.255.255.0
-
-! Inter-VLAN: Layer 3 Switch (SVI)
-ip routing
-int vlan 10 -&gt; ip add 192.168.10.1 255.255.255.0 -&gt; no sh
-int gi0/1 -&gt; no switchport -&gt; ip add 10.0.0.2 255.255.255.252
-
-! Static, Host (/32, /128) &amp; Floating Routes
-ipv6 unicast-routing
-ip route 0.0.0.0 0.0.0.0 203.0.113.2
-ip route 0.0.0.0 0.0.0.0 198.51.100.2 5
-ip route 172.16.99.10 255.255.255.255 10.1.1.2
-ipv6 route 2001:db8:99::10/128 2001:db8:12::2
-ipv6 route ::/0 2001:db8:13::2 5
-
-! Single-Area OSPFv2 &amp; Troubleshooting
-router ospf 1
-  router-id 1.1.1.1
-  network 10.0.0.0 0.0.255.255 area 0
-  passive-interface gi0/1 (fix: no passive-interface gi0/0)
-  default-information originate
-  auto-cost reference-bandwidth 10000
-int gi0/0 -&gt; ip ospf 1 area 0 | ip ospf priority 200
-             ip ospf network point-to-point</pre>
-          </div>
-
-          <div class="panel card-pad">
-            <h2 class="card-h2">3. IP Services, Security &amp; SSH Hardening Cheat Sheet</h2>
-            <pre class="ref-code">! NAT / PAT Overload
-access-list 1 permit 10.10.0.0 0.0.255.255
-int gi0/0 -&gt; ip nat inside | int gi0/1 -&gt; ip nat outside
-ip nat inside source list 1 int gi0/1 overload
-
-! DHCPv4 Server &amp; Relay
-ip dhcp excluded-address 192.168.30.1 192.168.30.10
-ip dhcp pool BRANCH_LAN -&gt; network 192.168.30.0 255.255.255.0
-  default-router 192.168.30.1 | dns-server 8.8.8.8
-int gi0/0 -&gt; ip helper-address 10.0.0.1
-
-! Extended &amp; Standard ACLs
-access-list 100 deny tcp 192.168.10.0 0.0.0.255 host 10.10.50.10 eq 80
-access-list 100 permit ip any any
-int gi0/0 -&gt; ip access-group 100 in
-
-! Port Security (Protect / Restrict / Shutdown) &amp; Snooping/DAI
-int fa0/3 -&gt; sw mo ac -&gt; sw po -&gt; sw po max 2
-  sw po mac st -&gt; sw po vio protect|restrict|shutdown
-ip dhcp snooping | ip dhcp snooping vlan 10 | ip arp inspection vlan 10
-
-! Device Hardening (Full SSHv2)
-hostname R1-EDGE | enable secret CiscoEn123 | service password-encryption
-ip domain-name corp.local | username admin secret CiscoAdm123
-crypto key generate rsa modulus 2048 | ip ssh version 2
-line vty 0 15 -&gt; login local | transport input ssh</pre>
+          <div class="study-topic-footer-nav">
+            <button type="button" class="btn btn-secondary" id="studyPrevTopicBtn">&larr; Previous Topic</button>
+            <button type="button" class="btn btn-primary" id="studyNextTopicBtn">Next Topic &rarr;</button>
           </div>
         </div>
       </section>
@@ -1134,6 +1045,7 @@ line vty 0 15 -&gt; login local | transport input ssh</pre>
   <script src="data/questions_custom.js?v=15"></script>
   <script src="data/labs.js?v=15"></script>
   <script src="data/labs_enterprise.js?v=15"></script>
-  <script src="app.js?v=19"></script>
+  <script src="data/study_materials.js?v=20"></script>
+  <script src="app.js?v=20"></script>
 </body>
 </html>

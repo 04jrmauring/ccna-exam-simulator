@@ -2540,6 +2540,7 @@
     if (viewName === "real-exam") renderRealExamLobby();
     if (viewName === "sections") renderSectionsView();
     if (viewName === "virtual-labs") renderLabCatalog();
+    if (viewName === "materials") renderStudyMaterialsHub(true);
     if (viewName === "analytics") renderAnalytics();
   }
 
@@ -4645,7 +4646,332 @@
     }
   });
 
+  // ============================================================================
+  // INTERACTIVE STUDY MATERIALS HUB & DEDICATED TOPIC PAGES
+  // ============================================================================
+  const STUDY_TOPICS = window.CCNA_STUDY_TOPICS || [];
+  const studyState = {
+    domainFilter: "all",
+    searchQuery: "",
+    activeTopicId: null,
+  };
+
+  function getFilteredStudyTopics() {
+    const q = studyState.searchQuery.trim().toLowerCase();
+    return STUDY_TOPICS.filter((t) => {
+      if (studyState.domainFilter !== "all" && t.sectionCode !== studyState.domainFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = [
+        t.title,
+        t.shortDesc,
+        t.overview,
+        t.sectionName,
+        ...(t.tags || []),
+        ...(t.definitions || []).map((d) => `${d.term} ${d.badge || ""} ${d.summary} ${(d.points || []).join(" ")}`),
+        ...(t.tables || []).map((tb) => `${tb.title} ${(tb.rows || []).flat().join(" ")}`),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function renderStudyMaterialsHub(resetToHub = false) {
+    const hubEl = document.getElementById("materialsHubView");
+    const topicEl = document.getElementById("materialsTopicView");
+    const gridEl = document.getElementById("studyTopicsGrid");
+    const countPill = document.getElementById("sidebarMaterialsCount");
+    if (countPill) countPill.textContent = `${STUDY_TOPICS.length} Topics`;
+    if (!hubEl || !topicEl || !gridEl) return;
+
+    if (resetToHub) {
+      studyState.activeTopicId = null;
+    }
+
+    if (studyState.activeTopicId) {
+      hubEl.classList.add("hidden");
+      topicEl.classList.remove("hidden");
+      renderStudyTopicDetail(studyState.activeTopicId);
+      return;
+    }
+
+    hubEl.classList.remove("hidden");
+    topicEl.classList.add("hidden");
+
+    const list = getFilteredStudyTopics();
+    gridEl.innerHTML = "";
+
+    if (list.length === 0) {
+      gridEl.innerHTML = `
+        <div class="panel card-pad" style="grid-column: 1 / -1; text-align:center;">
+          <strong>No study topics matched "${escapeHtml(studyState.searchQuery)}".</strong>
+          <p class="card-desc" style="margin:6px 0 0;">Try searching for OSPF, BGP, VLAN, Subnetting, ACL, HSRP, Syslog, or Ansible.</p>
+        </div>
+      `;
+      return;
+    }
+
+    list.forEach((topic) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "study-topic-card";
+      const tagsHtml = (topic.tags || [])
+        .slice(0, 6)
+        .map((tg) => `<span class="study-tag">${escapeHtml(tg)}</span>`)
+        .join("");
+      const defCount = (topic.definitions || []).length;
+      const tblCount = (topic.tables || []).length;
+      card.innerHTML = `
+        <div class="study-card-head">
+          <span class="study-card-icon" aria-hidden="true">${topic.icon || "📘"}</span>
+          <span class="domain-badge">${escapeHtml(topic.sectionName)}</span>
+        </div>
+        <h3>${escapeHtml(topic.title)}</h3>
+        <p>${escapeHtml(topic.shortDesc)}</p>
+        <div class="study-tag-row">${tagsHtml}</div>
+        <div class="study-card-cta">
+          <span>${defCount} Concepts &bull; ${tblCount} Table${tblCount === 1 ? "" : "s"}</span>
+          <span>Open Guide &rarr;</span>
+        </div>
+      `;
+      card.addEventListener("click", () => openStudyTopic(topic.id));
+      gridEl.appendChild(card);
+    });
+  }
+
+  function openStudyTopic(topicId) {
+    studyState.activeTopicId = topicId;
+    const hubEl = document.getElementById("materialsHubView");
+    const topicEl = document.getElementById("materialsTopicView");
+    if (hubEl) hubEl.classList.add("hidden");
+    if (topicEl) topicEl.classList.remove("hidden");
+    renderStudyTopicDetail(topicId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function renderStudyTopicDetail(topicId) {
+    const idx = STUDY_TOPICS.findIndex((t) => t.id === topicId);
+    if (idx < 0) return;
+    const topic = STUDY_TOPICS[idx];
+
+    // Quick Topic Switcher Bar
+    const tabsEl = document.getElementById("studyQuickTabs");
+    if (tabsEl) {
+      tabsEl.innerHTML = "";
+      STUDY_TOPICS.forEach((t) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `study-qtab${t.id === topic.id ? " active" : ""}`;
+        b.textContent = `${t.icon || ""} ${t.title.split("&")[0].trim()}`;
+        b.title = t.title;
+        b.addEventListener("click", () => openStudyTopic(t.id));
+        tabsEl.appendChild(b);
+      });
+    }
+
+    const contentEl = document.getElementById("studyTopicContent");
+    if (!contentEl) return;
+
+    // 1. Hero Card
+    const tagsHtml = (topic.tags || []).map((tg) => `<span class="study-tag">${escapeHtml(tg)}</span>`).join("");
+    const canPracticeDomain = /^\d\.0$/.test(topic.sectionCode) && topic.sectionName !== "All CCNA Domains";
+    let html = `
+      <div class="panel study-hero-card">
+        <div class="study-hero-row">
+          <div>
+            <div class="eyebrow-row">
+              <span class="domain-badge">${escapeHtml(topic.sectionName)}</span>
+              <span class="lab-badge">Topic ${idx + 1} of ${STUDY_TOPICS.length}</span>
+            </div>
+            <h1 class="study-hero-title"><span>${topic.icon || "📘"}</span><span>${escapeHtml(topic.title)}</span></h1>
+            <p class="study-hero-overview">${escapeHtml(topic.overview)}</p>
+            <div class="study-tag-row" style="margin-top:12px;">${tagsHtml}</div>
+          </div>
+          ${
+            canPracticeDomain
+              ? `<button type="button" class="btn btn-primary study-practice-domain-btn">Practice ${escapeHtml(topic.sectionCode)} Questions &rarr;</button>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+
+    // 2. Key Definitions & Concept Cards
+    if (topic.definitions && topic.definitions.length > 0) {
+      const defCards = topic.definitions
+        .map((d) => {
+          const pts = (d.points || []).map((p) => `<li>${escapeHtml(p)}</li>`).join("");
+          return `
+            <div class="study-def-card">
+              <div class="study-def-head">
+                <h3>${escapeHtml(d.term)}</h3>
+                ${d.badge ? `<span class="study-def-badge">${escapeHtml(d.badge)}</span>` : ""}
+              </div>
+              <p class="study-def-summary">${escapeHtml(d.summary)}</p>
+              ${pts ? `<ul class="study-def-points">${pts}</ul>` : ""}
+            </div>
+          `;
+        })
+        .join("");
+      html += `
+        <div class="study-section-heading">Definitions &amp; Core Concepts</div>
+        <div class="study-defs-grid">${defCards}</div>
+      `;
+    }
+
+    // 3. Comparison & Reference Tables
+    if (topic.tables && topic.tables.length > 0) {
+      const tablesHtml = topic.tables
+        .map((tb) => {
+          const ths = (tb.headers || []).map((h) => `<th>${escapeHtml(h)}</th>`).join("");
+          const trs = (tb.rows || [])
+            .map(
+              (r) =>
+                `<tr>${r
+                  .map((cell, ci) => `<td class="${ci === 0 ? "mono text-cisco" : ""}" style="${ci === 0 ? "font-weight:600;" : ""}">${escapeHtml(cell)}</td>`)
+                  .join("")}</tr>`
+            )
+            .join("");
+          return `
+            <div class="panel study-table-card">
+              <h3>${escapeHtml(tb.title)}</h3>
+              <table class="ref-table">
+                <thead><tr>${ths}</tr></thead>
+                <tbody>${trs}</tbody>
+              </table>
+            </div>
+          `;
+        })
+        .join("");
+      html += `
+        <div class="study-section-heading">Reference &amp; Comparison Tables</div>
+        ${tablesHtml}
+      `;
+    }
+
+    // 4. Copyable Cisco IOS CLI Blocks
+    if (topic.cliBlocks && topic.cliBlocks.length > 0) {
+      const cliHtml = topic.cliBlocks
+        .map(
+          (cb, ci) => `
+          <div class="study-cli-card">
+            <div class="study-cli-head">
+              <strong>${escapeHtml(cb.title)}</strong>
+              <button type="button" class="pt-cfg-mini-btn study-cli-copy-btn" data-cli-idx="${ci}">Copy Commands</button>
+            </div>
+            <pre class="study-cli-pre">${escapeHtml(cb.code)}</pre>
+          </div>
+        `
+        )
+        .join("");
+      html += `
+        <div class="study-section-heading">Cisco IOS Configuration &amp; Verification Commands</div>
+        ${cliHtml}
+      `;
+    }
+
+    // 5. High-Yield Exam Tips
+    if (topic.examTips && topic.examTips.length > 0) {
+      const tipsLi = topic.examTips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join("");
+      html += `
+        <div class="study-section-heading">High-Yield CCNA Exam Tips</div>
+        <div class="study-tips-card">
+          <h3>⚡ Don't Miss These Exam Traps</h3>
+          <ul class="study-tips-list">${tipsLi}</ul>
+        </div>
+      `;
+    }
+
+    // 6. Official External Documentation Links
+    if (topic.externalLinks && topic.externalLinks.length > 0) {
+      const linksHtml = topic.externalLinks
+        .map(
+          (lk) =>
+            `<a class="study-ext-link" href="${escapeHtml(lk.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(lk.label)} &#8599;</a>`
+        )
+        .join("");
+      html += `
+        <div class="panel study-links-card">
+          <strong style="font-size:13px;color:#f8fafc;">Official Cisco Reference Guides</strong>
+          <div class="study-links-row">${linksHtml}</div>
+        </div>
+      `;
+    }
+
+    contentEl.innerHTML = html;
+
+    // Bind Practice Domain button
+    const practiceBtn = contentEl.querySelector(".study-practice-domain-btn");
+    if (practiceBtn) {
+      practiceBtn.addEventListener("click", () => {
+        switchView("sections");
+        openSectionExamSetup(topic.sectionCode);
+      });
+    }
+
+    // Bind CLI Copy buttons
+    contentEl.querySelectorAll(".study-cli-copy-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ci = Number(btn.dataset.cliIdx);
+        const code = topic.cliBlocks && topic.cliBlocks[ci] ? topic.cliBlocks[ci].code : "";
+        if (code && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard
+            .writeText(code)
+            .then(() => {
+              btn.textContent = "Copied!";
+              setTimeout(() => {
+                btn.textContent = "Copy Commands";
+              }, 1400);
+            })
+            .catch(() => {});
+        }
+        showToast("Copied Cisco IOS commands to clipboard.");
+      });
+    });
+
+    // Prev / Next Topic Footer Buttons
+    const prevBtn = document.getElementById("studyPrevTopicBtn");
+    const nextBtn = document.getElementById("studyNextTopicBtn");
+    if (prevBtn) {
+      prevBtn.disabled = idx === 0;
+      prevBtn.textContent = idx > 0 ? `← ${STUDY_TOPICS[idx - 1].title.split("&")[0].trim()}` : "← Previous Topic";
+      prevBtn.onclick = () => {
+        if (idx > 0) openStudyTopic(STUDY_TOPICS[idx - 1].id);
+      };
+    }
+    if (nextBtn) {
+      nextBtn.disabled = idx >= STUDY_TOPICS.length - 1;
+      nextBtn.textContent =
+        idx < STUDY_TOPICS.length - 1 ? `${STUDY_TOPICS[idx + 1].title.split("&")[0].trim()} →` : "Next Topic →";
+      nextBtn.onclick = () => {
+        if (idx < STUDY_TOPICS.length - 1) openStudyTopic(STUDY_TOPICS[idx + 1].id);
+      };
+    }
+  }
+
+  // Study Materials Hub Event Bindings
+  document.getElementById("studySearchInput")?.addEventListener("input", (e) => {
+    studyState.searchQuery = e.target.value || "";
+    renderStudyMaterialsHub(false);
+  });
+  document.getElementById("studyDomainFilters")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".filter-chip");
+    if (!btn) return;
+    document.querySelectorAll("#studyDomainFilters .filter-chip").forEach((c) => c.classList.remove("active"));
+    btn.classList.add("active");
+    studyState.domainFilter = btn.dataset.sdomain || "all";
+    renderStudyMaterialsHub(false);
+  });
+  document.getElementById("studyBackToHubBtn")?.addEventListener("click", () => {
+    studyState.activeTopicId = null;
+    renderStudyMaterialsHub(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
   // Boot Exam -> Part 1: Lab 1 of 6 (Cisco Packet Tracer)
   startNewExam(true);
   renderRealExamLobby();
+  renderStudyMaterialsHub(true);
 })();

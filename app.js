@@ -554,6 +554,211 @@
   // ============================================================================
   // PACKET TRACER LAB RENDERER & AUTHENTIC CISCO SVG ICONS
   // ============================================================================
+  function splitLabClauses(text) {
+    const parts = String(text || "")
+      .split(/;\s*(?:also\s+)?/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const verbPattern =
+      /,\s+(?:and\s+|then\s+|plus\s+)?(?=(?:configure|create|enable|disable|set|assign|mark|publish|generate|enforce|encrypt|restrict|sync|synchronize|send|forward|trust|harden|allow|deny|permit|apply|add|route|suppress|advertise|activate|originate|convert|bounce|force|match|map|clear|bundle|steer|point|rate-limit|track)\b)/i;
+
+    const out = [];
+    parts.forEach((p) => {
+      if (p.length > 115) {
+        const protectedStr = p.replace(/\([^)]*\)/g, (m) => m.replace(/,/g, "\u0001"));
+        const sub = protectedStr
+          .split(verbPattern)
+          .map((s) => s.replace(/\u0001/g, ",").replace(/\.$/, "").trim())
+          .filter(Boolean);
+        if (sub.length > 1) {
+          sub.forEach((s) => out.push(s.charAt(0).toUpperCase() + s.slice(1) + "."));
+          return;
+        }
+      }
+      const clean = p.replace(/\.$/, "").trim();
+      if (clean) out.push(clean.charAt(0).toUpperCase() + clean.slice(1) + ".");
+    });
+    return out;
+  }
+
+  function parseLabScenario(lab) {
+    const raw = String((lab && lab.scenario) || "").trim();
+    const devs = (lab && lab.devices) || [];
+    const devAlt = devs.map((d) => d.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+
+    let summary = "";
+    let body = raw;
+    let isBreakFix = false;
+
+    const colonIdx = raw.indexOf(":");
+    if (colonIdx > 0 && colonIdx < 250) {
+      const before = raw.slice(0, colonIdx).trim();
+      const after = raw.slice(colonIdx + 1).trim();
+      if (/^Break-Fix Ticket$/i.test(before)) {
+        isBreakFix = true;
+        const secondColon = after.indexOf(":");
+        const onMatch = after.search(new RegExp("(?:^|\\.\\s+)(?:On\\s+(?:BOTH\\s+|ALL\\s+)?(?:" + devAlt + ")|\\(1\\))", "i"));
+        if (secondColon > 0 && (onMatch < 0 || secondColon < onMatch)) {
+          summary = after.slice(0, secondColon).trim();
+          body = after.slice(secondColon + 1).trim();
+        } else if (onMatch > 0) {
+          const cut = after[onMatch] === "." ? onMatch + 1 : onMatch;
+          summary = after.slice(0, cut).trim();
+          body = after.slice(cut).trim();
+        } else {
+          summary = "";
+          body = after;
+        }
+      } else {
+        summary = before;
+        body = after;
+      }
+    } else if (devAlt) {
+      const m = raw.match(new RegExp("^(.+?\\.)\\s+((?:On\\s+(?:BOTH\\s+|ALL\\s+)?(?:" + devAlt + ")|Enable\\s+IPv6|Make\\s+" + devAlt + ").*)$", "i"));
+      if (m) {
+        summary = m[1].trim();
+        body = m[2].trim();
+      }
+    }
+
+    const items = [];
+    if (/\(1\)\s/.test(body) && /\(2\)\s/.test(body)) {
+      const parts = body
+        .split(/(?=\(\d+\)\s)/)
+        .map((s) => s.replace(/;\s*and\s*$/i, ".").replace(/;\s*$/, ".").trim())
+        .filter(Boolean);
+      parts.forEach((p) => {
+        const numM = p.match(/^\((\d+)\)\s*(.*)$/);
+        if (numM) {
+          const txt = numM[2].trim();
+          const trail = txt.match(/^(.*?\.)\s+(Repair all .*)$/i);
+          if (trail) {
+            items.push({ tag: `Fault ${numM[1]}`, device: null, steps: [trail[1]] });
+            items.push({ tag: "Goal", device: null, steps: [trail[2]] });
+          } else {
+            items.push({ tag: `Fault ${numM[1]}`, device: null, steps: [txt] });
+          }
+        } else {
+          items.push({ tag: "", device: null, steps: [p] });
+        }
+      });
+    } else {
+      const sentences = body
+        .split(/(?<=\.)\s+(?=[A-Z])/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      sentences.forEach((sent) => {
+        let m;
+        if ((m = sent.match(/^On\s+(?:ALL\s+three\s+devices|BOTH\s+[^:,]+)(?:\s*\([^)]*\))?[,:]\s*(.*)$/i))) {
+          const tag = /ALL/i.test(sent) ? "All Devices" : "Both Devices";
+          items.push({ tag, device: null, steps: splitLabClauses(m[1].trim()) });
+        } else if ((m = sent.match(/^Additionally,\s+on\s+([A-Z0-9,\s]+?)\s+(create|configure|enable|set|add|assign)(.*)$/i))) {
+          items.push({ tag: m[1].trim(), device: null, steps: splitLabClauses((m[2] + m[3]).trim()) });
+        } else if (devAlt && (m = sent.match(new RegExp("^On\\s+(?:Access\\s+|Distribution\\s+|Core\\s+|Edge\\s+|Branch\\s+)?(" + devAlt + ")(?:\\s*\\([^)]+\\))?(?:\\s+([A-Za-z0-9/\\-–\\.]+))?,\\s*(.*)$", "i")))) {
+          const dev = m[1].toUpperCase();
+          const intf = m[2] ? " — " + m[2] : "";
+          items.push({ tag: dev + intf, device: dev, steps: splitLabClauses(m[3].trim()) });
+        } else if (devAlt && (m = sent.match(new RegExp("^On\\s+(" + devAlt + ")\\s+([A-Za-z0-9/\\-–\\.]+)\\s+(assign|set|configure|enable)(.*)$", "i")))) {
+          const dev = m[1].toUpperCase();
+          items.push({ tag: dev + " — " + m[2], device: dev, steps: splitLabClauses((m[3] + m[4]).trim()) });
+        } else if (devAlt && (m = sent.match(new RegExp("^Configure\\s+(" + devAlt + ")\\s+to\\s+(.+?),\\s+(" + devAlt + ")\\s+to\\s+(.+?),\\s+and\\s+(" + devAlt + ")\\s+to\\s+(.*)$", "i")))) {
+          items.push({ tag: m[1].toUpperCase(), device: m[1].toUpperCase(), steps: ["Configure to " + m[2].trim() + "."] });
+          items.push({ tag: m[3].toUpperCase(), device: m[3].toUpperCase(), steps: ["Configure to " + m[4].trim() + "."] });
+          items.push({ tag: m[5].toUpperCase(), device: m[5].toUpperCase(), steps: ["Configure to " + m[6].trim()] });
+        } else if (devAlt && (m = sent.match(new RegExp("^Make\\s+(" + devAlt + ")\\s+(.+?),\\s+make\\s+(" + devAlt + ")\\s+(.+?),\\s+and\\s+on\\s+(?:Access\\s+)?(" + devAlt + ")\\s+(.*)$", "i")))) {
+          items.push({ tag: m[1].toUpperCase(), device: m[1].toUpperCase(), steps: ["Set as " + m[2].trim().replace(/^the\s+/i, "") + "."] });
+          items.push({ tag: m[3].toUpperCase(), device: m[3].toUpperCase(), steps: ["Set as " + m[4].trim().replace(/^the\s+/i, "") + "."] });
+          items.push({ tag: m[5].toUpperCase(), device: m[5].toUpperCase(), steps: splitLabClauses(m[6].trim()) });
+        } else if (devAlt && (m = sent.match(new RegExp("^Configure\\s+(" + devAlt + ")\\s+as\\s+(.*)$", "i")))) {
+          const dev = m[1].toUpperCase();
+          items.push({ tag: dev, device: dev, steps: splitLabClauses("Configure as " + m[2].trim()) });
+        } else if (devAlt && (m = sent.match(new RegExp("^Configure\\s+(" + devAlt + ")\\s+(.*)$", "i")))) {
+          const dev = m[1].toUpperCase();
+          items.push({ tag: dev, device: dev, steps: splitLabClauses(m[2].trim()) });
+        } else if ((m = sent.match(/^Synchronize\s+both\s+([A-Z0-9]+)\s+and\s+([A-Z0-9]+)\s+(.*)$/i))) {
+          items.push({ tag: m[1].toUpperCase() + " & " + m[2].toUpperCase(), device: null, steps: ["Synchronize " + m[3].trim()] });
+        } else if (/^Enable\s+IPv6\s+unicast|^Enable\s+Rapid\s+PVST|^Activate\s+OSPF/i.test(sent)) {
+          items.push({ tag: "All Devices", device: null, steps: [sent] });
+        } else if (/^Engineering needs/i.test(sent)) {
+          const vlsmSteps = sent
+            .replace(/\.$/, "")
+            .split(/,\s+(?:and\s+)?(?=(?:Sales|Management|WAN)\s+needs)/i)
+            .map((s) => s.trim() + ".");
+          items.push({ tag: "VLSM Plan", device: null, steps: vlsmSteps });
+        } else {
+          items.push({ tag: "", device: null, steps: [sent] });
+        }
+      });
+    }
+
+    return { isBreakFix, summary, items };
+  }
+
+  function highlightLabTokens(text) {
+    const escaped = escapeHtml(text);
+    const tokenRe =
+      /\b(?:(?:[0-9a-fA-F]{1,4}:){1,7}:[0-9a-fA-F:]{0,16}(?:\/\d{1,3})?|\d{1,3}(?:\.\d{1,3}){3}(?:\/\d{1,2})?|GigabitEthernet\s+\d+(?:\/\d+)*(?:\.\d+)?|FastEthernet\s+\d+(?:\/\d+)*|(?:Gi|Fa|Te|Se)\d+(?:\/\d+)*(?:\.\d+)?(?:[–-]\d+)?|Port-[Cc]hannel\s+\d+|Po\d+|Tunnel\s*\d+|SVI\s+Vlan\s+\d+|VTY\s+(?:lines\s+)?0(?:\s*(?:–|-|through|to)\s*|\s+)15|Native\s+VLAN\s+\d+|VLANs?\s+\d+(?:,\d+)*|dot1Q\s+\d+|ACL\s+\d+|(?:corp|sdn)\.local|MGMT_SSH|BRANCH-FILTER|SVC_ALLOW|BRANCH_LAN|AP_MGMT|VM_PROD|DOCKER_APP|AUTOMATION|R1-EDGE|SW1-ACC)\b/g;
+    return escaped.replace(tokenRe, (m) => `<span class="lab-tok">${m}</span>`);
+  }
+
+  function renderLabScenario(ls) {
+    if (!el.labScenarioText || !ls || !ls.lab) return;
+    const parsed = parseLabScenario(ls.lab);
+    el.labScenarioText.innerHTML = "";
+
+    if (parsed.summary || parsed.isBreakFix) {
+      const p = document.createElement("p");
+      p.className = "lab-inst-summary";
+      const badge = parsed.isBreakFix ? '<span class="lab-inst-badge">Break-Fix Ticket</span>' : "";
+      const summaryText = parsed.summary ? highlightLabTokens(parsed.summary) : "";
+      p.innerHTML = `${badge}${summaryText}`;
+      el.labScenarioText.appendChild(p);
+    }
+
+    if (parsed.items.length > 0) {
+      const wrap = document.createElement("div");
+      wrap.className = "lab-inst-sections";
+
+      parsed.items.forEach((item) => {
+        const grp = document.createElement("div");
+        grp.className = "lab-inst-group";
+
+        if (item.tag) {
+          const row = document.createElement("div");
+          row.className = "lab-inst-tag-row";
+          if (item.device && ls.deviceSessions && ls.deviceSessions[item.device]) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "lab-inst-tag";
+            btn.textContent = item.tag;
+            btn.title = `Open ${item.device} CLI console`;
+            btn.addEventListener("click", () => switchLabDevice(ls, item.device));
+            row.appendChild(btn);
+          } else {
+            const span = document.createElement("span");
+            span.className = "lab-inst-tag";
+            span.textContent = item.tag;
+            row.appendChild(span);
+          }
+          grp.appendChild(row);
+        }
+
+        const ul = document.createElement("ul");
+        ul.className = "lab-inst-bullets";
+        item.steps.forEach((st) => {
+          const li = document.createElement("li");
+          li.innerHTML = highlightLabTokens(st);
+          ul.appendChild(li);
+        });
+        grp.appendChild(ul);
+        wrap.appendChild(grp);
+      });
+
+      el.labScenarioText.appendChild(wrap);
+    }
+  }
+
   function renderLab() {
     const ls = state.examLabs[state.currentLabIdx];
     if (!ls) return;
@@ -567,57 +772,7 @@
     el.labOverallPill.textContent = `${solvedLabsCount()}/${state.examLabs.length} Done`;
     el.labTitle.textContent = `Lab ${state.currentLabIdx + 1} of ${state.examLabs.length}: ${lab.title}`;
     el.topoCaption.textContent = `Root / ${lab.id} (${lab.section})`;
-    el.labScenarioText.textContent = lab.scenario;
-
-    // Render complete, easy-to-read device-by-device task requirements + final Save requirement
-    const breakdownEl = document.getElementById("labTasksBreakdown");
-    if (breakdownEl) {
-      breakdownEl.innerHTML = "";
-      devs.forEach((devName) => {
-        const devObjs = (lab.objectives || []).filter((o) => (o.device || devs[0]) === devName);
-        const cfgDone = isDeviceConfigured(ls, devName);
-        const saved = Boolean(ls.savedDevices && ls.savedDevices.has(devName));
-        const devDone = cfgDone && saved;
-
-        const grp = document.createElement("div");
-        grp.className = `pt-task-dev-group${devDone ? " dev-done" : ""}`;
-
-        const badgeCls = devDone ? "saved" : cfgDone ? "save-needed" : "pending";
-        const badgeText = devDone ? "✓ Saved & Done" : cfgDone ? "Save Required (wr)" : "In Progress";
-
-        const head = document.createElement("div");
-        head.className = "pt-task-dev-head";
-        head.innerHTML = `
-          <button type="button" class="pt-task-dev-title" title="Switch CLI to ${escapeHtml(devName)}">Device: ${escapeHtml(devName)}</button>
-          <span class="pt-task-dev-badge ${badgeCls}">${badgeText}</span>
-        `;
-        head.querySelector(".pt-task-dev-title").addEventListener("click", () => switchLabDevice(ls, devName));
-        grp.appendChild(head);
-
-        const ol = document.createElement("ol");
-        ol.className = "pt-task-list";
-        devObjs.forEach((obj) => {
-          const li = document.createElement("li");
-          const doneObj = ls.completedIds.has(obj.id);
-          if (doneObj) li.classList.add("task-complete");
-          // Remove redundant [DEV] prefix; in Strict Mode also strip parenthesized exact CLI hints
-          let cleanText = String(obj.text || "").replace(/^\[[^\]]+\]\s*/, "").trim();
-          if (!state.studyMode && !state.submitted) {
-            cleanText = cleanText.replace(/\s*\('[^']*'\)/g, "").trim();
-          }
-          li.textContent = cleanText;
-          ol.appendChild(li);
-        });
-
-        const saveLi = document.createElement("li");
-        saveLi.className = `task-save${devDone ? " task-complete" : ""}`;
-        saveLi.innerHTML = `Save the running configuration to startup-config (<code>wr</code> or <code>copy running-config startup-config</code>).`;
-        ol.appendChild(saveLi);
-
-        grp.appendChild(ol);
-        breakdownEl.appendChild(grp);
-      });
-    }
+    renderLabScenario(ls);
 
     // Lab Status Banner — lights up "DONE" only when ALL devices are configured AND saved!
     const allConfigured = isLabObjectivesComplete(ls);
@@ -1119,7 +1274,7 @@
         sess.history.push({
           type: "out",
           cls: "warn",
-          text: `Lab Status: INCOMPLETE — One or more scenario requirements are not yet configured across ${devs.join(", ")}.\nReview the task checklist and use 'show running-config' (or 'do sh run') on each device to inspect your configuration.`,
+          text: `Lab Status: INCOMPLETE — One or more scenario requirements are not yet configured across ${devs.join(", ")}.\nReview the lab instructions and use 'show running-config' (or 'do sh run') on each device to inspect your configuration.`,
         });
       }
       if (!explicitDevice) renderLab();

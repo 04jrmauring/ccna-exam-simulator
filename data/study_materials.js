@@ -595,72 +595,119 @@ show etherchannel summary`
     icon: "📶",
     sectionCode: "2.0",
     sectionName: "2.0 Network Access",
-    title: "Wireless LANs (Wi-Fi, WLC & CAPWAP)",
-    shortDesc: "Autonomous vs. Lightweight APs, CAPWAP tunnels, WLC architectures, 2.4/5 GHz non-overlapping channels, and WPA2/WPA3 security.",
-    tags: ["Wi-Fi", "CAPWAP", "WLC", "FlexConnect", "WPA2", "WPA3"],
+    title: "Wireless LANs (Wi-Fi, RF, CAPWAP & Security)",
+    hasWlcGui: true,
+    shortDesc: "Complete wireless fundamentals — RF channels, BSS/ESS/Mesh, Autonomous vs. Lightweight AP modes, CAPWAP tunnels, WPA2/WPA3, plus Interactive Cisco WLC GUI.",
+    tags: ["Wi-Fi", "WLC GUI", "CAPWAP", "RF Channels", "AP Modes", "WPA2/WPA3"],
     overview:
-      "Enterprise wireless architecture is heavily tested in Domain 2.0. Focus on split-MAC CAPWAP operations, Cisco WLC switchport requirements, non-overlapping RF channels, and WPA2 vs. WPA3 encryption.",
+      "Enterprise wireless networking is a major part of CCNA 200-301 Domain 2.0. Master RF fundamentals (2.4 GHz vs 5 GHz, RSSI, SNR), wireless topologies (BSS, ESS, IBSS), Lightweight AP operational modes, CAPWAP control/data tunnels, WPA2/WPA3 encryption, and hands-on Cisco WLC GUI configuration.",
     definitions: [
       {
         term: "CAPWAP (Control & Provisioning of Wireless APs)",
-        badge: "Split-MAC Architecture",
-        summary: "Tunnels management and user traffic between Lightweight APs (LAPs) and a Wireless LAN Controller (WLC).",
+        badge: "Split-MAC • UDP 5246 & 5247",
+        summary: "Splits wireless functions between Lightweight APs (real-time RF/beacons/encryption) and a Wireless LAN Controller (roaming, RRM, authentication, VLAN mapping) over IP tunnels.",
         points: [
-          "UDP 5246 = Control Tunnel (encrypted with DTLS by default).",
-          "UDP 5247 = Data Tunnel (carries wireless client traffic; unencrypted by default unless enabled).",
-          "AP discovers WLC via Broadcast, DNS (CISCO-CAPWAP-CONTROLLER), or DHCP Option 43."
+          "UDP 5246 = Control Tunnel (encrypted with DTLS by default — carries AP join, config, RRM).",
+          "UDP 5247 = Data Tunnel (carries encapsulated wireless client frames; unencrypted by default).",
+          "WLC Discovery Order: Broadcast on local subnet → Previously known WLCs → DHCP Option 43 → DNS (CISCO-CAPWAP-CONTROLLER)."
+        ]
+      },
+      {
+        term: "Wireless Topologies (IBSS, BSS, ESS & Mesh)",
+        badge: "802.11 Architecture",
+        summary: "Defines how wireless clients associate with one or more Access Points across a floor or campus.",
+        points: [
+          "IBSS (Ad-Hoc): Peer-to-peer Wi-Fi directly between two devices with no AP.",
+          "BSS (Basic Service Set): Single AP serving clients within one Basic Service Area (BSA), identified by its BSSID (AP radio MAC address).",
+          "ESS (Extended Service Set): Two or more APs sharing the SAME SSID with 10–15% cell overlap on non-overlapping channels for seamless roaming."
         ]
       },
       {
         term: "WLC Deployment Architectures",
         badge: "Centralized • FlexConnect • Cloud",
-        summary: "Determines where client data is switched and where the WLC sits in the network.",
+        summary: "Determines where the WLC resides and whether client traffic is tunnelled centrally or switched locally.",
         points: [
-          "Centralized (Local Mode): All APs connect to a campus WLC; AP switchport is a single ACCESS port (only CAPWAP tunnel needed), while WLC connects via a TRUNK port.",
-          "FlexConnect (H-REAP): For remote branches over WAN — APs can locally switch client data even if the WAN link to the HQ WLC goes down.",
-          "Autonomous AP: Standalone AP with no WLC; requires a TRUNK port carrying every SSID's VLAN."
+          "Centralized (Local Mode): Campus WLC at HQ. AP connects to an ACCESS switchport (CAPWAP carries all SSIDs); WLC connects to a TRUNK switchport.",
+          "FlexConnect (Remote Branch): AP tunnels control over WAN to HQ WLC, but locally switches branch client VLAN traffic (survives WAN outage! Requires TRUNK port to AP).",
+          "Autonomous AP: Standalone AP with no WLC; configured individually and connected to a TRUNK switchport.",
+          "Cloud-Managed (Cisco Meraki): APs managed over HTTPS by cloud dashboard; user data stays local."
+        ]
+      },
+      {
+        term: "Lightweight AP Operational Modes",
+        badge: "Local • FlexConnect • Monitor • Sniffer",
+        summary: "Cisco Lightweight APs can operate in specialized modes configured directly inside the WLC GUI under Wireless → Access Points.",
+        points: [
+          "Local (Default): Serves wireless clients on assigned channels and briefly scans off-channel for rogues/RRM.",
+          "FlexConnect: Enables local switching & local authentication at remote branch sites over WAN.",
+          "Monitor: Does NOT serve clients — dedicated 100% to IDS/IPS rogue detection and location tracking.",
+          "Rogue Detector: Plugged into a trunk port (radio OFF) to correlate rogue MACs on the wired network.",
+          "Sniffer: Captures 802.11 wireless packets and streams them to Wireshark/Omnipeek.",
+          "SE-Connect: Dedicated spectrum analysis (Cisco CleanAir) for non-Wi-Fi RF interference."
         ]
       },
       {
         term: "WPA2 vs. WPA3 Wireless Security",
-        badge: "802.11i Encryption",
-        summary: "Protects Wi-Fi frames over the air using AES encryption and either a Pre-Shared Key or 802.1X RADIUS authentication.",
+        badge: "802.11i Encryption & Auth",
+        summary: "Protects Wi-Fi frames using AES encryption combined with either a Pre-Shared Key or 802.1X RADIUS identity authentication.",
         points: [
-          "WPA2-Personal (PSK): Shared passphrase + AES-CCMP encryption.",
-          "WPA2-Enterprise: Individual user credentials verified by a RADIUS server via 802.1X/EAP + AES-CCMP.",
-          "WPA3-Personal: Replaces PSK 4-way handshake with SAE (Simultaneous Authentication of Equals), preventing offline dictionary attacks + mandatory PMF (Protected Management Frames)."
+          "WPA2-Personal (PSK): Shared passphrase + AES-CCMP encryption (home/small office/IoT).",
+          "WPA2-Enterprise: Per-user login verified by a RADIUS server (e.g., Cisco ISE) via 802.1X/EAP + AES-CCMP.",
+          "WPA3-Personal: Uses SAE (Simultaneous Authentication of Equals / Dragonfly) to stop offline brute-force attacks + Forward Secrecy + mandatory PMF.",
+          "WPA3-Enterprise: Upgrades cipher suite to 192-bit CNSA cryptography + mandatory PMF."
+        ]
+      },
+      {
+        term: "RF Fundamentals (2.4 GHz vs. 5 GHz, RSSI & SNR)",
+        badge: "Physical Layer RF",
+        summary: "Radio frequency behavior governs Wi-Fi range, throughput, and interference mitigation.",
+        points: [
+          "2.4 GHz: Longer range, penetrates walls better, ONLY 3 non-overlapping 20 MHz channels (1, 6, 11) — prone to microwave/Bluetooth interference.",
+          "5 GHz: Higher speeds, 24+ non-overlapping 20 MHz channels (UNII-1/2/2e/3), shorter range.",
+          "RSSI (Received Signal Strength Indicator): Measured in negative dBm (e.g., -55 dBm is strong; -85 dBm is weak). Target ≥ -67 dBm for Voice.",
+          "SNR (Signal-to-Noise Ratio): Difference between signal and background noise floor (target ≥ 20–25 dB)."
         ]
       }
     ],
     tables: [
       {
-        title: "RF Bands & Wi-Fi Standards Quick Reference",
-        headers: ["Standard", "Wi-Fi Gen", "Band", "Key Characteristics"],
+        title: "Wi-Fi Standards (802.11) Quick Reference",
+        headers: ["Standard", "Wi-Fi Gen", "Frequency Band", "Key Features"],
         rows: [
-          ["802.11a", "—", "5 GHz", "Up to 54 Mbps; non-overlapping channels"],
-          ["802.11b / g", "—", "2.4 GHz", "Only 3 non-overlapping 20 MHz channels: 1, 6, and 11"],
-          ["802.11n", "Wi-Fi 4", "2.4 & 5 GHz", "Introduced MIMO and channel bonding (40 MHz)"],
-          ["802.11ac", "Wi-Fi 5", "5 GHz only", "MU-MIMO (downlink), 80/160 MHz wide channels"],
-          ["802.11ax", "Wi-Fi 6", "2.4 & 5 GHz (6E = 6 GHz)", "OFDMA, bidirectional MU-MIMO, highest density efficiency"]
+          ["802.11a", "—", "5 GHz", "Up to 54 Mbps; OFDM; non-overlapping channels"],
+          ["802.11b / g", "—", "2.4 GHz", "11 Mbps (b) / 54 Mbps (g); only channels 1, 6, 11 non-overlapping"],
+          ["802.11n", "Wi-Fi 4", "2.4 & 5 GHz", "Introduced MIMO and 40 MHz channel bonding"],
+          ["802.11ac", "Wi-Fi 5", "5 GHz only", "Downlink MU-MIMO, 80/160 MHz wide channels, beamforming"],
+          ["802.11ax", "Wi-Fi 6 / 6E", "2.4, 5 & 6 GHz", "OFDMA, bidirectional MU-MIMO, Target Wake Time (TWT)"]
+        ]
+      },
+      {
+        title: "Switchport Mode Required by Wireless Device Type",
+        headers: ["Device", "Switchport Mode", "Why?"],
+        rows: [
+          ["Lightweight AP (Local Mode)", "Access Port", "Only needs 1 VLAN (AP Management); CAPWAP tunnels all SSIDs to WLC"],
+          ["Lightweight AP (FlexConnect)", "Trunk Port", "AP switches client VLANs locally onto the branch switch"],
+          ["Wireless LAN Controller (WLC)", "Trunk Port", "Carries Management VLAN + all Dynamic Interface Client VLANs"],
+          ["Autonomous AP", "Trunk Port", "Maps each SSID directly to a tagged 802.1Q VLAN"]
         ]
       }
     ],
     cliBlocks: [
       {
-        title: "Switch Trunk for WLC & DHCP Option 43 for Lightweight APs",
-        code: `! Switchport Connected to WLC (Trunk carrying AP Mgmt + Client VLANs)
+        title: "Switch Trunk for WLC, Access Port for Lightweight AP & DHCP Option 43",
+        code: `! Switchport Connected to WLC (802.1Q Trunk carrying AP Mgmt + Client VLANs)
 interface gigabitethernet 0/1
  switchport mode trunk
  switchport trunk native vlan 10
- switchport trunk allowed vlan 10,30,40
+ switchport trunk allowed vlan 10,30,40,50
 
-! Switchport Connected to Lightweight AP (Local Mode = Access Port!)
+! Switchport Connected to Lightweight AP in Local Mode (Access Port!)
 interface fastethernet 0/10
  switchport mode access
  switchport access vlan 10
  spanning-tree portfast
 
-! DHCP Pool with Option 43 Pointing APs to WLC (10.10.10.5)
+! DHCP Pool with Option 43 Pointing Lightweight APs to WLC (10.10.10.5)
 ip dhcp pool AP_MGMT
  network 10.10.10.0 255.255.255.0
  default-router 10.10.10.1
@@ -668,11 +715,94 @@ ip dhcp pool AP_MGMT
       }
     ],
     examTips: [
-      "High-Frequency CCNA Question: A Lightweight AP in Local/Centralized mode connects to a switchport in ACCESS mode (because CAPWAP encapsulates all SSIDs inside one IP tunnel to the WLC). The WLC itself connects via a TRUNK port!",
-      "2.4 GHz non-overlapping channels are strictly 1, 6, and 11. Adjacent channels overlap and cause co-channel/adjacent-channel interference."
+      "Top CCNA Exam Question: A Lightweight AP in Centralized/Local mode connects to a switchport in ACCESS mode. The WLC itself connects to a TRUNK port!",
+      "2.4 GHz non-overlapping channels are strictly 1, 6, and 11. Never place adjacent APs on channels 2, 3, or 4.",
+      "Every new WLAN created in the Cisco WLC GUI is DISABLED by default — always verify the 'Status: Enabled' checkbox under WLAN > General!"
     ],
     externalLinks: [
       { label: "Cisco Wireless LAN Controller (WLC) Design Guide", url: "https://www.cisco.com/c/en/us/td/docs/wireless/controller/8-5/Enterprise-Mobility-8-5-Design-Guide/Enterprise_Mobility_8-5_Deployment_Guide.html" }
+    ]
+  },
+
+  {
+    id: "wlc-gui-simulator",
+    icon: "🖥️",
+    sectionCode: "2.0",
+    sectionName: "2.0 Network Access",
+    title: "Cisco WLC Web GUI Simulator & Wireless Config Lab",
+    hasWlcGui: true,
+    guiFirst: true,
+    shortDesc: "Hands-on interactive Cisco WLC Web GUI — configure WLAN SSIDs, Dynamic VLAN Interfaces, WPA2/WPA3 Security, RADIUS AAA, QoS profiles, and AP Modes.",
+    tags: ["Interactive GUI", "WLC", "WLANs", "VLAN Mapping", "RADIUS", "QoS", "FlexConnect"],
+    overview:
+      "The CCNA 200-301 exam frequently displays screenshots from the Cisco Wireless LAN Controller (WLC) Web GUI and asks where to configure SSIDs, dynamic VLAN interfaces, WPA2-Enterprise 802.1X RADIUS servers, Guest Web Auth, QoS profiles, and FlexConnect. Use the live Interactive Cisco WLC GUI below to practice every menu hands-on!",
+    definitions: [
+      {
+        term: "Step 1: Controller → Interfaces (Dynamic VLAN Mapping)",
+        badge: "WLC GUI Menu",
+        summary: "Before creating a corporate or guest WLAN, create a Dynamic Interface tied to the target VLAN ID, IP/mask, default gateway, and DHCP server.",
+        points: [
+          "Management Interface: Used for WLC admin GUI/SSH, RADIUS communication, and CAPWAP AP termination.",
+          "Virtual Interface (192.0.2.1): Used for DHCP relay, mobility management, and Guest Web Authentication redirects."
+        ]
+      },
+      {
+        term: "Step 2: Security → AAA → RADIUS Authentication",
+        badge: "Required for WPA2/WPA3-Enterprise",
+        summary: "Registers your external RADIUS server (e.g., Cisco ISE at 10.99.0.50 on UDP 1812) with a matching Shared Secret so WLANs can authenticate users via 802.1X.",
+        points: [
+          "After adding the RADIUS server under Security, select it inside each Enterprise WLAN under WLAN > Security > AAA Servers."
+        ]
+      },
+      {
+        term: "Step 3: WLANs → General, Security, QoS & Advanced",
+        badge: "Core CCNA Exam Screen",
+        summary: "Creates the broadcast SSID, maps it to a Dynamic VLAN Interface, enforces Layer 2/3 security, and assigns QoS priority.",
+        points: [
+          "General Tab: Profile Name, SSID, Status (MUST check Enabled!), Radio Policy, Interface/VLAN dropdown.",
+          "Security > Layer 2: Choose WPA+WPA2 or WPA2/WPA3, AES encryption, and 802.1X (Enterprise) or PSK (Personal).",
+          "Security > Layer 3: Enable Web Policy for Guest Captive Portal splash pages.",
+          "QoS Tab: Platinum = Voice (DSCP EF), Gold = Video (AF41), Silver = Best Effort (default), Bronze = Background."
+        ]
+      },
+      {
+        term: "Step 4: Wireless → Access Points (AP Modes & RF)",
+        badge: "AP Management",
+        summary: "Monitors joined Lightweight APs, switches an AP between Local and FlexConnect mode, and verifies 2.4 GHz (1/6/11) and 5 GHz channel assignments.",
+        points: [
+          "Changing an AP's mode in a real WLC reboots the AP to apply the new mode."
+        ]
+      }
+    ],
+    tables: [
+      {
+        title: "Cisco WLC QoS Profiles (Know All 4 for CCNA!)",
+        headers: ["WLC QoS Profile", "Traffic Type", "802.1p / WMM Priority", "Typical WLAN Use"],
+        rows: [
+          ["Platinum", "Voice (VoIP)", "Highest (Voice)", "Wireless IP Phones / VoWLAN"],
+          ["Gold", "Video", "High (Video)", "Conference Rooms / Streaming"],
+          ["Silver (Default)", "Best Effort", "Normal", "Standard Corporate Data Wi-Fi"],
+          ["Bronze", "Background", "Lowest", "Guest Wi-Fi / Low-Priority IoT"]
+        ]
+      }
+    ],
+    cliBlocks: [
+      {
+        title: "Equivalent Cisco WLC CLI Verification Commands",
+        code: `show wlan summary
+show interface summary
+show ap summary
+show radius auth summary
+show client summary`
+      }
+    ],
+    examTips: [
+      "CCNA GUI Trap #1: Under WLAN > General, Profile Name is internal to the WLC while SSID is what users see on their laptops/phones.",
+      "CCNA GUI Trap #2: For Guest Wi-Fi QoS, select Bronze (Background) to prevent guests from starving corporate traffic; for Voice Wi-Fi, select Platinum (Voice).",
+      "CCNA GUI Trap #3: To allow a branch AP to keep switching local traffic when the WAN to HQ fails, enable FlexConnect mode on the AP AND enable 'FlexConnect Local Switching' under WLAN > Advanced."
+    ],
+    externalLinks: [
+      { label: "Cisco WLC Configuration Guide (WLANs & Security)", url: "https://www.cisco.com/c/en/us/td/docs/wireless/controller/8-10/config-guide/b_cg810/wireless_lans.html" }
     ]
   },
 

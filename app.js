@@ -4732,7 +4732,7 @@
         <p>${escapeHtml(topic.shortDesc)}</p>
         <div class="study-tag-row">${tagsHtml}</div>
         <div class="study-card-cta">
-          <span>${defCount} Concepts &bull; ${tblCount} Table${tblCount === 1 ? "" : "s"}</span>
+          <span>${topic.hasWlcGui ? "🖥️ Interactive WLC GUI" : `${defCount} Concepts &bull; ${tblCount} Table${tblCount === 1 ? "" : "s"}`}</span>
           <span>Open Guide &rarr;</span>
         </div>
       `;
@@ -4798,6 +4798,14 @@
       </div>
     `;
 
+    // Optional: Interactive Cisco WLC GUI placed first on the WLC GUI Lab page
+    if (topic.hasWlcGui && topic.guiFirst) {
+      html += `
+        <div class="study-section-heading">Interactive Cisco 3504 Wireless LAN Controller (WLC) Web GUI</div>
+        <div class="wlc-gui-wrapper wlc-gui-mount"></div>
+      `;
+    }
+
     // 2. Key Definitions & Concept Cards
     if (topic.definitions && topic.definitions.length > 0) {
       const defCards = topic.definitions
@@ -4848,6 +4856,14 @@
       html += `
         <div class="study-section-heading">Reference &amp; Comparison Tables</div>
         ${tablesHtml}
+      `;
+    }
+
+    // Optional: Interactive Cisco WLC GUI embedded on the Wireless LANs guide
+    if (topic.hasWlcGui && !topic.guiFirst) {
+      html += `
+        <div class="study-section-heading">Interactive Cisco 3504 Wireless LAN Controller (WLC) Web GUI</div>
+        <div class="wlc-gui-wrapper wlc-gui-mount"></div>
       `;
     }
 
@@ -4902,6 +4918,12 @@
 
     contentEl.innerHTML = html;
 
+    // Mount Interactive Cisco WLC GUI Simulator if present on this topic
+    const wlcMount = contentEl.querySelector(".wlc-gui-mount");
+    if (wlcMount) {
+      renderWlcGui(wlcMount);
+    }
+
     // Bind Practice Domain button
     const practiceBtn = contentEl.querySelector(".study-practice-domain-btn");
     if (practiceBtn) {
@@ -4949,6 +4971,804 @@
         if (idx < STUDY_TOPICS.length - 1) openStudyTopic(STUDY_TOPICS[idx + 1].id);
       };
     }
+  }
+
+  // ============================================================================
+  // INTERACTIVE CISCO WLC WEB GUI SIMULATOR (Monitor, WLANs, Controller, Wireless, Security)
+  // ============================================================================
+  function createInitialWlcState() {
+    return {
+      activeTab: "wlans", // "monitor" | "wlans" | "controller" | "wireless" | "security"
+      editingWlanId: null, // null | number | "new"
+      wlanSubTab: "general", // "general" | "security" | "qos" | "advanced"
+      wlanDraft: null,
+      editingApName: null,
+      addingInterface: false,
+      addingRadius: false,
+      savedConfig: true,
+      flashMsg: "",
+      interfaces: [
+        { name: "management", vlan: "10", ip: "10.10.10.5", mask: "255.255.255.0", gw: "10.10.10.1", dhcp: "10.10.10.1", type: "Static" },
+        { name: "vlan30-corp", vlan: "30", ip: "10.10.30.5", mask: "255.255.255.0", gw: "10.10.30.1", dhcp: "10.99.0.20", type: "Dynamic" },
+        { name: "vlan40-guest", vlan: "40", ip: "10.10.40.5", mask: "255.255.255.0", gw: "10.10.40.1", dhcp: "10.99.0.20", type: "Dynamic" },
+        { name: "vlan50-voice", vlan: "50", ip: "10.10.50.5", mask: "255.255.255.0", gw: "10.10.50.1", dhcp: "10.99.0.20", type: "Dynamic" },
+        { name: "virtual", vlan: "—", ip: "192.0.2.1", mask: "—", gw: "—", dhcp: "—", type: "Virtual" },
+      ],
+      wlans: [
+        {
+          id: 1,
+          profile: "CORP-WIFI",
+          ssid: "CORP-WIFI",
+          enabled: false,
+          iface: "management",
+          radioPolicy: "All",
+          broadcastSsid: true,
+          l2Security: "WPA2",
+          aes: true,
+          keyMgmt: "802.1X",
+          psk: "",
+          l3Security: "None",
+          radiusServer: "None",
+          qos: "Silver (Best Effort)",
+          wmm: "Allowed",
+          flexLocalSwitch: false,
+          flexLocalAuth: false,
+        },
+        {
+          id: 2,
+          profile: "GUEST-WIFI",
+          ssid: "GUEST-WIFI",
+          enabled: true,
+          iface: "vlan40-guest",
+          radioPolicy: "All",
+          broadcastSsid: true,
+          l2Security: "WPA2",
+          aes: true,
+          keyMgmt: "PSK",
+          psk: "GuestPass2026",
+          l3Security: "Web Policy (Captive Portal)",
+          radiusServer: "None",
+          qos: "Bronze (Background)",
+          wmm: "Allowed",
+          flexLocalSwitch: false,
+          flexLocalAuth: false,
+        },
+      ],
+      aps: [
+        { name: "AP-HQ-01", model: "AIR-AP2802I", ip: "10.10.10.21", mode: "Local", ch24: "1", ch5: "36", txPower: "Auto (1)", clients: 19, status: "Registered" },
+        { name: "AP-HQ-02", model: "AIR-AP2802I", ip: "10.10.10.22", mode: "Local", ch24: "6", ch5: "44", txPower: "Auto (1)", clients: 15, status: "Registered" },
+        { name: "AP-BRANCH-01", model: "AIR-AP1815I", ip: "10.20.10.25", mode: "Local", ch24: "3", ch5: "48", txPower: "Auto (2)", clients: 8, status: "Registered" },
+      ],
+      radiusServers: [
+        { id: 1, ip: "10.99.0.50", port: "1812", secret: "CiscoISE2026", label: "Cisco ISE Primary", enabled: true },
+      ],
+    };
+  }
+
+  let wlcState = createInitialWlcState();
+
+  function evaluateWlcMissions() {
+    const corp = wlcState.wlans.find((w) => /corp/i.test(w.ssid) || /corp/i.test(w.profile));
+    const m1 = Boolean(
+      corp &&
+        corp.enabled &&
+        corp.iface === "vlan30-corp" &&
+        (corp.l2Security === "WPA2" || corp.l2Security === "WPA3" || corp.l2Security === "WPA+WPA2") &&
+        corp.aes &&
+        corp.keyMgmt === "802.1X" &&
+        corp.radiusServer &&
+        corp.radiusServer !== "None"
+    );
+
+    const voice = wlcState.wlans.find((w) => /voice/i.test(w.ssid) || /voice/i.test(w.profile));
+    const m2 = Boolean(
+      voice &&
+        voice.enabled &&
+        voice.iface === "vlan50-voice" &&
+        voice.qos.startsWith("Platinum") &&
+        (voice.l2Security === "WPA2" || voice.l2Security === "WPA3" || voice.l2Security === "WPA+WPA2")
+    );
+
+    const branchAp = wlcState.aps.find((a) => a.name === "AP-BRANCH-01");
+    const m3 = Boolean(branchAp && branchAp.mode === "FlexConnect" && ["1", "6", "11"].includes(String(branchAp.ch24)));
+
+    return [
+      {
+        id: "m1",
+        title: "Mission 1: Corporate 802.1X WLAN",
+        done: m1,
+        desc: "Edit CORP-WIFI → Enable Status → Map to vlan30-corp → Security WPA2 + AES + 802.1X + RADIUS 10.99.0.50 → Apply.",
+      },
+      {
+        id: "m2",
+        title: "Mission 2: Voice WLAN (Platinum QoS)",
+        done: m2,
+        desc: "Create WLAN VOICE-WLAN → Enable Status → Map to vlan50-voice → Security WPA2 → QoS Platinum (Voice) → Apply.",
+      },
+      {
+        id: "m3",
+        title: "Mission 3: Branch FlexConnect & RF",
+        done: m3,
+        desc: "Go to WIRELESS → Click AP-BRANCH-01 → Set AP Mode to FlexConnect & 2.4 GHz Channel to 1, 6, or 11 → Apply.",
+      },
+    ];
+  }
+
+  function renderWlcGui(mountEl) {
+    if (!mountEl) return;
+    const missions = evaluateWlcMissions();
+    const doneCount = missions.filter((m) => m.done).length;
+    const enabledWlans = wlcState.wlans.filter((w) => w.enabled).length;
+    const totalClients = wlcState.aps.reduce((s, a) => s + a.clients, 0);
+
+    const missionsHtml = missions
+      .map(
+        (m) => `
+      <div class="wlc-mission-card${m.done ? " done" : ""}">
+        <div class="wlc-mission-top">
+          <span>${escapeHtml(m.title)}</span>
+          <span>${m.done ? "✓ DONE" : "TODO"}</span>
+        </div>
+        <p>${escapeHtml(m.desc)}</p>
+      </div>`
+      )
+      .join("");
+
+    // Left Menu Sidebar Items depending on active top tab
+    const sideMenus = {
+      monitor: [
+        { group: "Monitor", items: [{ id: "monitor", label: "Controller Summary" }] },
+      ],
+      wlans: [
+        { group: "WLANs", items: [{ id: "wlans", label: "WLANs (All SSIDs)" }] },
+      ],
+      controller: [
+        { group: "Controller", items: [{ id: "controller", label: "Interfaces (VLANs)" }] },
+      ],
+      wireless: [
+        { group: "Access Points", items: [{ id: "wireless", label: "All APs & Radios" }] },
+      ],
+      security: [
+        { group: "AAA Servers", items: [{ id: "security", label: "RADIUS Authentication" }] },
+      ],
+    };
+    const activeMenu = sideMenus[wlcState.activeTab] || sideMenus.wlans;
+    const sidebarHtml = activeMenu
+      .map(
+        (grp) => `
+        <div class="wlc-side-group">${escapeHtml(grp.group)}</div>
+        ${grp.items
+          .map(
+            (it) =>
+              `<button type="button" class="wlc-side-link active" data-wlc-nav="${it.id}">${escapeHtml(it.label)}</button>`
+          )
+          .join("")}`
+      )
+      .join("");
+
+    // Main Pane Content
+    let mainHtml = "";
+    if (wlcState.flashMsg) {
+      mainHtml += `<div class="wlc-banner">✓ ${escapeHtml(wlcState.flashMsg)}</div>`;
+    }
+
+    if (wlcState.activeTab === "monitor") {
+      const apRows = wlcState.aps
+        .map(
+          (a) => `
+        <tr>
+          <td class="mono text-cisco">${escapeHtml(a.name)}</td>
+          <td class="mono">${escapeHtml(a.model)}</td>
+          <td class="mono">${escapeHtml(a.ip)}</td>
+          <td><span class="study-tag">${escapeHtml(a.mode)}</span></td>
+          <td class="mono">Ch ${escapeHtml(a.ch24)} / Ch ${escapeHtml(a.ch5)}</td>
+          <td class="mono">${a.clients}</td>
+          <td><span class="wlc-status-pill enabled">${escapeHtml(a.status)}</span></td>
+        </tr>`
+        )
+        .join("");
+
+      mainHtml += `
+        <div class="wlc-pane-head">
+          <h3>Controller Summary — Cisco 3504 WLC</h3>
+          <span class="mono" style="font-size:11.8px;color:#86efac;">CAPWAP UDP 5246/5247: Operational</span>
+        </div>
+        <div class="wlc-kpi-row">
+          <div class="wlc-kpi"><span>Management IP</span><strong class="mono">10.10.10.5</strong></div>
+          <div class="wlc-kpi"><span>Active WLANs</span><strong class="mono">${enabledWlans} / ${wlcState.wlans.length}</strong></div>
+          <div class="wlc-kpi"><span>Joined APs</span><strong class="mono">${wlcState.aps.length} / ${wlcState.aps.length}</strong></div>
+          <div class="wlc-kpi"><span>Wireless Clients</span><strong class="mono">${totalClients}</strong></div>
+        </div>
+        <h4 style="margin:4px 0 0;font-size:13.5px;color:#e2e8f0;">Access Point Status</h4>
+        <table class="ref-table">
+          <thead><tr><th>AP Name</th><th>Model</th><th>IP Address</th><th>AP Mode</th><th>2.4 / 5 GHz</th><th>Clients</th><th>Status</th></tr></thead>
+          <tbody>${apRows}</tbody>
+        </table>
+      `;
+    } else if (wlcState.activeTab === "wlans") {
+      if (wlcState.editingWlanId !== null && wlcState.wlanDraft) {
+        const d = wlcState.wlanDraft;
+        const isNew = wlcState.editingWlanId === "new";
+        const ifaceOpts = wlcState.interfaces
+          .filter((inf) => inf.type !== "Virtual")
+          .map(
+            (inf) =>
+              `<option value="${escapeHtml(inf.name)}"${d.iface === inf.name ? " selected" : ""}>${escapeHtml(inf.name)} (VLAN ${escapeHtml(inf.vlan)})</option>`
+          )
+          .join("");
+        const radiusOpts = [
+          `<option value="None"${d.radiusServer === "None" ? " selected" : ""}>None</option>`,
+          ...wlcState.radiusServers.map(
+            (r) =>
+              `<option value="${escapeHtml(r.ip)}"${d.radiusServer === r.ip ? " selected" : ""}>${escapeHtml(r.ip)} — ${escapeHtml(r.label)} (UDP ${escapeHtml(r.port)})</option>`
+          ),
+        ].join("");
+
+        let subBody = "";
+        if (wlcState.wlanSubTab === "general") {
+          subBody = `
+            <div class="wlc-form-grid">
+              <div class="wlc-field">
+                <label>Profile Name</label>
+                <input type="text" class="wlc-input" data-wlc-field="profile" value="${escapeHtml(d.profile)}" placeholder="e.g. VOICE-WLAN" />
+              </div>
+              <div class="wlc-field">
+                <label>SSID (Broadcast Wireless Name)</label>
+                <input type="text" class="wlc-input" data-wlc-field="ssid" value="${escapeHtml(d.ssid)}" placeholder="e.g. VOICE-WLAN" />
+              </div>
+              <div class="wlc-field">
+                <label>Interface / Interface Group (VLAN Mapping)</label>
+                <select class="wlc-select" data-wlc-field="iface">${ifaceOpts}</select>
+              </div>
+              <div class="wlc-field">
+                <label>Radio Policy</label>
+                <select class="wlc-select" data-wlc-field="radioPolicy">
+                  ${["All", "802.11a only (5 GHz)", "802.11g/n only (2.4 GHz)"]
+                    .map((rp) => `<option value="${rp}"${d.radioPolicy === rp ? " selected" : ""}>${rp}</option>`)
+                    .join("")}
+                </select>
+              </div>
+              <label class="wlc-check-row">
+                <input type="checkbox" data-wlc-check="enabled"${d.enabled ? " checked" : ""} />
+                <span><strong>Status: Enabled</strong> (Required for APs to broadcast this WLAN!)</span>
+              </label>
+              <label class="wlc-check-row">
+                <input type="checkbox" data-wlc-check="broadcastSsid"${d.broadcastSsid ? " checked" : ""} />
+                <span>Broadcast SSID in Beacons</span>
+              </label>
+            </div>
+          `;
+        } else if (wlcState.wlanSubTab === "security") {
+          subBody = `
+            <div class="wlc-form-grid">
+              <div class="wlc-field">
+                <label>Layer 2 Security Policy</label>
+                <select class="wlc-select" data-wlc-field="l2Security">
+                  ${["None", "WPA+WPA2", "WPA2", "WPA3"]
+                    .map((sec) => `<option value="${sec}"${d.l2Security === sec ? " selected" : ""}>${sec}</option>`)
+                    .join("")}
+                </select>
+              </div>
+              <div class="wlc-field">
+                <label>Authentication Key Management (AKM)</label>
+                <select class="wlc-select" data-wlc-field="keyMgmt">
+                  ${["802.1X", "PSK", "SAE (WPA3-Personal)", "None"]
+                    .map((km) => `<option value="${km}"${d.keyMgmt === km ? " selected" : ""}>${km}</option>`)
+                    .join("")}
+                </select>
+              </div>
+              <label class="wlc-check-row">
+                <input type="checkbox" data-wlc-check="aes"${d.aes ? " checked" : ""} />
+                <span><strong>WPA2/WPA3 Encryption: AES (CCMP)</strong></span>
+              </label>
+              <div class="wlc-field">
+                <label>Pre-Shared Key (Used when AKM = PSK or SAE)</label>
+                <input type="text" class="wlc-input" data-wlc-field="psk" value="${escapeHtml(d.psk || "")}" placeholder="Enter PSK passphrase" />
+              </div>
+              <div class="wlc-field">
+                <label>AAA RADIUS Authentication Server (For 802.1X Enterprise)</label>
+                <select class="wlc-select" data-wlc-field="radiusServer">${radiusOpts}</select>
+              </div>
+              <div class="wlc-field">
+                <label>Layer 3 Security (Guest Web Auth)</label>
+                <select class="wlc-select" data-wlc-field="l3Security">
+                  ${["None", "Web Policy (Captive Portal)"]
+                    .map((l3) => `<option value="${l3}"${d.l3Security === l3 ? " selected" : ""}>${l3}</option>`)
+                    .join("")}
+                </select>
+              </div>
+            </div>
+          `;
+        } else if (wlcState.wlanSubTab === "qos") {
+          subBody = `
+            <div class="wlc-form-grid">
+              <div class="wlc-field">
+                <label>Quality of Service (QoS) Profile</label>
+                <select class="wlc-select" data-wlc-field="qos">
+                  ${["Platinum (Voice)", "Gold (Video)", "Silver (Best Effort)", "Bronze (Background)"]
+                    .map((qp) => `<option value="${qp}"${d.qos === qp ? " selected" : ""}>${qp}</option>`)
+                    .join("")}
+                </select>
+              </div>
+              <div class="wlc-field">
+                <label>WMM (Wi-Fi Multimedia) Policy</label>
+                <select class="wlc-select" data-wlc-field="wmm">
+                  ${["Required", "Allowed", "Disabled"]
+                    .map((wm) => `<option value="${wm}"${d.wmm === wm ? " selected" : ""}>${wm}</option>`)
+                    .join("")}
+                </select>
+              </div>
+            </div>
+            <p style="font-size:12px;color:#94a3b8;margin:4px 0 0;">Tip: Use <strong>Platinum (Voice)</strong> for VoWLAN, <strong>Gold</strong> for Video, <strong>Silver</strong> for Corporate Data, and <strong>Bronze</strong> for Guest Wi-Fi.</p>
+          `;
+        } else {
+          subBody = `
+            <div class="wlc-form-grid">
+              <label class="wlc-check-row">
+                <input type="checkbox" data-wlc-check="flexLocalSwitch"${d.flexLocalSwitch ? " checked" : ""} />
+                <span><strong>FlexConnect Local Switching</strong> (Switch branch traffic locally at AP)</span>
+              </label>
+              <label class="wlc-check-row">
+                <input type="checkbox" data-wlc-check="flexLocalAuth"${d.flexLocalAuth ? " checked" : ""} />
+                <span><strong>FlexConnect Local Auth</strong> (Authenticate locally if HQ WAN drops)</span>
+              </label>
+            </div>
+          `;
+        }
+
+        mainHtml += `
+          <div class="wlc-pane-head">
+            <h3>${isNew ? "WLANs > Create New WLAN" : `WLANs > Edit '${escapeHtml(d.profile)}' (ID ${d.id})`}</h3>
+            <div class="wlc-pane-actions">
+              <button type="button" class="wlc-btn" data-wlc-action="cancel-wlan">&larr; Back</button>
+              <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="apply-wlan">Apply</button>
+            </div>
+          </div>
+          <div class="wlc-subtabs">
+            ${[
+              ["general", "General"],
+              ["security", "Security (L2 / L3 / AAA)"],
+              ["qos", "QoS"],
+              ["advanced", "Advanced (FlexConnect)"],
+            ]
+              .map(
+                ([k, lbl]) =>
+                  `<button type="button" class="wlc-subtab${wlcState.wlanSubTab === k ? " active" : ""}" data-wlc-subtab="${k}">${lbl}</button>`
+              )
+              .join("")}
+          </div>
+          ${subBody}
+        `;
+      } else {
+        const rows = wlcState.wlans
+          .map((w) => {
+            const infObj = wlcState.interfaces.find((i) => i.name === w.iface);
+            const vlanTxt = infObj ? `VLAN ${infObj.vlan}` : "—";
+            return `
+            <tr>
+              <td class="mono">${w.id}</td>
+              <td><button type="button" class="wlc-link-btn" data-wlc-edit-wlan="${w.id}">${escapeHtml(w.profile)}</button></td>
+              <td class="mono">${escapeHtml(w.ssid)}</td>
+              <td><span class="wlc-status-pill ${w.enabled ? "enabled" : "disabled"}">${w.enabled ? "Enabled" : "Disabled"}</span></td>
+              <td class="mono">${escapeHtml(w.iface)} (${escapeHtml(vlanTxt)})</td>
+              <td>${escapeHtml(w.l2Security)}${w.keyMgmt !== "None" ? ` / ${escapeHtml(w.keyMgmt)}` : ""}</td>
+              <td>${escapeHtml(w.qos.split(" ")[0])}</td>
+              <td>
+                <button type="button" class="wlc-btn" style="padding:3px 9px;font-size:11.4px;" data-wlc-edit-wlan="${w.id}">Edit</button>
+              </td>
+            </tr>`;
+          })
+          .join("");
+
+        mainHtml += `
+          <div class="wlc-pane-head">
+            <h3>WLANs (${wlcState.wlans.length})</h3>
+            <div class="wlc-pane-actions">
+              <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="new-wlan">+ Create New WLAN</button>
+            </div>
+          </div>
+          <table class="ref-table">
+            <thead><tr><th>ID</th><th>Profile Name</th><th>SSID</th><th>Admin Status</th><th>Interface (VLAN)</th><th>Security Policy</th><th>QoS</th><th>Action</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+      }
+    } else if (wlcState.activeTab === "controller") {
+      const rows = wlcState.interfaces
+        .map(
+          (inf) => `
+        <tr>
+          <td class="mono text-cisco">${escapeHtml(inf.name)}</td>
+          <td class="mono">${escapeHtml(inf.vlan)}</td>
+          <td class="mono">${escapeHtml(inf.ip)}</td>
+          <td class="mono">${escapeHtml(inf.gw)}</td>
+          <td class="mono">${escapeHtml(inf.dhcp)}</td>
+          <td><span class="study-tag">${escapeHtml(inf.type)}</span></td>
+        </tr>`
+        )
+        .join("");
+
+      mainHtml += `
+        <div class="wlc-pane-head">
+          <h3>Controller &gt; Interfaces (Dynamic VLAN Mapping)</h3>
+          <div class="wlc-pane-actions">
+            <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="toggle-new-if">${wlcState.addingInterface ? "Cancel" : "+ New Dynamic Interface"}</button>
+          </div>
+        </div>
+        ${
+          wlcState.addingInterface
+            ? `
+          <div class="wlc-form-grid" style="padding:12px;border-radius:9px;background:rgba(15,23,42,0.8);border:1px solid rgba(56,189,248,0.3);">
+            <div class="wlc-field"><label>Interface Name</label><input type="text" class="wlc-input wlc-newif-name" placeholder="e.g. vlan60-iot" /></div>
+            <div class="wlc-field"><label>VLAN Identifier (1–4094)</label><input type="text" class="wlc-input wlc-newif-vlan" placeholder="e.g. 60" /></div>
+            <div class="wlc-field"><label>IP Address</label><input type="text" class="wlc-input wlc-newif-ip" placeholder="e.g. 10.10.60.5" /></div>
+            <div class="wlc-field"><label>Default Gateway</label><input type="text" class="wlc-input wlc-newif-gw" placeholder="e.g. 10.10.60.1" /></div>
+            <div class="wlc-field"><label>Primary DHCP Server</label><input type="text" class="wlc-input wlc-newif-dhcp" placeholder="e.g. 10.99.0.20" /></div>
+            <div class="wlc-field" style="justify-content:flex-end;">
+              <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="save-new-if">Apply Dynamic Interface</button>
+            </div>
+          </div>`
+            : ""
+        }
+        <table class="ref-table">
+          <thead><tr><th>Interface Name</th><th>VLAN ID</th><th>IP Address</th><th>Gateway</th><th>DHCP Server</th><th>Type</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    } else if (wlcState.activeTab === "wireless") {
+      if (wlcState.editingApName) {
+        const ap = wlcState.aps.find((a) => a.name === wlcState.editingApName);
+        if (ap) {
+          mainHtml += `
+            <div class="wlc-pane-head">
+              <h3>Wireless &gt; All APs &gt; Edit '${escapeHtml(ap.name)}'</h3>
+              <div class="wlc-pane-actions">
+                <button type="button" class="wlc-btn" data-wlc-action="cancel-ap">&larr; Back</button>
+                <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="apply-ap">Apply</button>
+              </div>
+            </div>
+            <div class="wlc-form-grid">
+              <div class="wlc-field">
+                <label>AP Name</label>
+                <input type="text" class="wlc-input" value="${escapeHtml(ap.name)}" disabled />
+              </div>
+              <div class="wlc-field">
+                <label>AP Mode (CCNA Exam Key Setting!)</label>
+                <select class="wlc-select wlc-ap-mode">
+                  ${["Local", "FlexConnect", "Monitor", "Rogue Detector", "Sniffer", "SE-Connect", "Bridge"]
+                    .map((m) => `<option value="${m}"${ap.mode === m ? " selected" : ""}>${m}</option>`)
+                    .join("")}
+                </select>
+              </div>
+              <div class="wlc-field">
+                <label>2.4 GHz Radio Channel (Non-overlapping: 1, 6, 11)</label>
+                <select class="wlc-select wlc-ap-ch24">
+                  ${["1", "3", "6", "9", "11"]
+                    .map((ch) => `<option value="${ch}"${String(ap.ch24) === ch ? " selected" : ""}>Channel ${ch}${["1", "6", "11"].includes(ch) ? " (Non-overlapping ✓)" : " (Overlapping ⚠)"}</option>`)
+                    .join("")}
+                </select>
+              </div>
+              <div class="wlc-field">
+                <label>5 GHz Radio Channel</label>
+                <select class="wlc-select wlc-ap-ch5">
+                  ${["36", "40", "44", "48", "149", "153"]
+                    .map((ch) => `<option value="${ch}"${String(ap.ch5) === ch ? " selected" : ""}>Channel ${ch}</option>`)
+                    .join("")}
+                </select>
+              </div>
+            </div>
+          `;
+        }
+      } else {
+        const rows = wlcState.aps
+          .map(
+            (a) => `
+          <tr>
+            <td><button type="button" class="wlc-link-btn" data-wlc-edit-ap="${escapeHtml(a.name)}">${escapeHtml(a.name)}</button></td>
+            <td class="mono">${escapeHtml(a.model)}</td>
+            <td class="mono">${escapeHtml(a.ip)}</td>
+            <td><span class="study-tag">${escapeHtml(a.mode)}</span></td>
+            <td class="mono" style="color:${["1", "6", "11"].includes(String(a.ch24)) ? "#86efac" : "#fdba74"};">Ch ${escapeHtml(a.ch24)}</td>
+            <td class="mono">Ch ${escapeHtml(a.ch5)}</td>
+            <td><button type="button" class="wlc-btn" style="padding:3px 9px;font-size:11.4px;" data-wlc-edit-ap="${escapeHtml(a.name)}">Configure</button></td>
+          </tr>`
+          )
+          .join("");
+        mainHtml += `
+          <div class="wlc-pane-head">
+            <h3>Wireless &gt; Access Points &gt; All APs (${wlcState.aps.length})</h3>
+          </div>
+          <table class="ref-table">
+            <thead><tr><th>AP Name</th><th>Model</th><th>CAPWAP IP</th><th>AP Mode</th><th>2.4 GHz Ch</th><th>5 GHz Ch</th><th>Action</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+      }
+    } else if (wlcState.activeTab === "security") {
+      const rows = wlcState.radiusServers
+        .map(
+          (r) => `
+        <tr>
+          <td class="mono">${r.id}</td>
+          <td class="mono text-cisco">${escapeHtml(r.ip)}</td>
+          <td class="mono">UDP ${escapeHtml(r.port)}</td>
+          <td>${escapeHtml(r.label)}</td>
+          <td><span class="wlc-status-pill ${r.enabled ? "enabled" : "disabled"}">${r.enabled ? "Enabled" : "Disabled"}</span></td>
+        </tr>`
+        )
+        .join("");
+
+      mainHtml += `
+        <div class="wlc-pane-head">
+          <h3>Security &gt; AAA &gt; RADIUS Authentication Servers</h3>
+          <div class="wlc-pane-actions">
+            <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="toggle-new-rad">${wlcState.addingRadius ? "Cancel" : "+ New RADIUS Server"}</button>
+          </div>
+        </div>
+        ${
+          wlcState.addingRadius
+            ? `
+          <div class="wlc-form-grid" style="padding:12px;border-radius:9px;background:rgba(15,23,42,0.8);border:1px solid rgba(56,189,248,0.3);">
+            <div class="wlc-field"><label>Server IP Address</label><input type="text" class="wlc-input wlc-rad-ip" placeholder="e.g. 10.99.0.51" /></div>
+            <div class="wlc-field"><label>UDP Port (Default 1812)</label><input type="text" class="wlc-input wlc-rad-port" value="1812" /></div>
+            <div class="wlc-field"><label>Shared Secret</label><input type="text" class="wlc-input wlc-rad-secret" placeholder="e.g. CiscoRadius123" /></div>
+            <div class="wlc-field"><label>Server Label</label><input type="text" class="wlc-input wlc-rad-label" placeholder="e.g. Cisco ISE Secondary" /></div>
+            <div class="wlc-field" style="grid-column:1/-1;align-items:flex-end;">
+              <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="save-new-rad">Apply RADIUS Server</button>
+            </div>
+          </div>`
+            : ""
+        }
+        <table class="ref-table">
+          <thead><tr><th>Index</th><th>Server IP</th><th>Auth Port</th><th>Description</th><th>Status</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    mountEl.innerHTML = `
+      <div class="wlc-missions-panel">
+        <div class="wlc-missions-head">
+          <strong>🎯 Interactive WLC GUI Practice Missions (${doneCount} / ${missions.length} Completed)</strong>
+          <button type="button" class="wlc-btn" data-wlc-action="reset-wlc">Reset WLC Simulator</button>
+        </div>
+        <div class="wlc-missions-grid">${missionsHtml}</div>
+      </div>
+
+      <div class="wlc-gui-shell">
+        <div class="wlc-browser-bar">
+          <span class="wlc-url-pill">🔒 https://10.10.10.5/screens/frameset.html</span>
+          <div class="wlc-browser-actions">
+            <span style="font-size:11.5px;color:${wlcState.savedConfig ? "#86efac" : "#fdba74"};">${wlcState.savedConfig ? "Config Saved" : "● Unsaved Changes"}</span>
+          </div>
+        </div>
+
+        <div class="wlc-header">
+          <div class="wlc-header-top">
+            <div class="wlc-brand">
+              <span class="wlc-brand-logo">CISCO</span>
+              <span class="wlc-brand-title">Cisco 3504 Wireless LAN Controller — Web GUI</span>
+            </div>
+            <div class="wlc-header-meta">
+              <span class="mono">admin@WLC1</span>
+              <button type="button" class="wlc-save-cfg-btn" data-wlc-action="save-wlc">Save Configuration</button>
+            </div>
+          </div>
+          <div class="wlc-nav-tabs">
+            ${[
+              ["monitor", "Monitor"],
+              ["wlans", "WLANs"],
+              ["controller", "Controller"],
+              ["wireless", "Wireless"],
+              ["security", "Security"],
+            ]
+              .map(
+                ([k, lbl]) =>
+                  `<button type="button" class="wlc-nav-tab${wlcState.activeTab === k ? " active" : ""}" data-wlc-tab="${k}">${lbl}</button>`
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <div class="wlc-body">
+          <div class="wlc-sidebar">${sidebarHtml}</div>
+          <div class="wlc-main">${mainHtml}</div>
+        </div>
+      </div>
+    `;
+
+    // Bind WLC Navigation Tabs
+    mountEl.querySelectorAll("[data-wlc-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        wlcState.activeTab = btn.dataset.wlcTab;
+        wlcState.editingWlanId = null;
+        wlcState.wlanDraft = null;
+        wlcState.editingApName = null;
+        wlcState.addingInterface = false;
+        wlcState.addingRadius = false;
+        wlcState.flashMsg = "";
+        renderWlcGui(mountEl);
+      });
+    });
+
+    // Bind WLAN Edit Buttons
+    mountEl.querySelectorAll("[data-wlc-edit-wlan]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.dataset.wlcEditWlan);
+        const found = wlcState.wlans.find((w) => w.id === id);
+        if (!found) return;
+        wlcState.editingWlanId = id;
+        wlcState.wlanSubTab = "general";
+        wlcState.wlanDraft = { ...found };
+        wlcState.flashMsg = "";
+        renderWlcGui(mountEl);
+      });
+    });
+
+    // Bind WLAN Sub-Tabs (persist current input values into draft before switching sub-tab)
+    const syncWlanDraftInputs = () => {
+      if (!wlcState.wlanDraft) return;
+      mountEl.querySelectorAll("[data-wlc-field]").forEach((inp) => {
+        wlcState.wlanDraft[inp.dataset.wlcField] = inp.value;
+      });
+      mountEl.querySelectorAll("[data-wlc-check]").forEach((chk) => {
+        wlcState.wlanDraft[chk.dataset.wlcCheck] = chk.checked;
+      });
+    };
+
+    mountEl.querySelectorAll("[data-wlc-subtab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        syncWlanDraftInputs();
+        wlcState.wlanSubTab = btn.dataset.wlcSubtab;
+        renderWlcGui(mountEl);
+      });
+    });
+
+    // Bind AP Edit Buttons
+    mountEl.querySelectorAll("[data-wlc-edit-ap]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        wlcState.editingApName = btn.dataset.wlcEditAp;
+        wlcState.flashMsg = "";
+        renderWlcGui(mountEl);
+      });
+    });
+
+    // Bind Actions
+    mountEl.querySelectorAll("[data-wlc-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const act = btn.dataset.wlcAction;
+        if (act === "reset-wlc") {
+          wlcState = createInitialWlcState();
+          renderWlcGui(mountEl);
+          showToast("Cisco WLC GUI simulator reset.");
+          return;
+        }
+        if (act === "save-wlc") {
+          wlcState.savedConfig = true;
+          wlcState.flashMsg = "Configuration saved to WLC NVRAM successfully.";
+          renderWlcGui(mountEl);
+          showToast("WLC Configuration Saved.");
+          return;
+        }
+        if (act === "new-wlan") {
+          const nextId = Math.max(0, ...wlcState.wlans.map((w) => w.id)) + 1;
+          wlcState.editingWlanId = "new";
+          wlcState.wlanSubTab = "general";
+          wlcState.wlanDraft = {
+            id: nextId,
+            profile: "",
+            ssid: "",
+            enabled: false,
+            iface: "management",
+            radioPolicy: "All",
+            broadcastSsid: true,
+            l2Security: "WPA2",
+            aes: true,
+            keyMgmt: "PSK",
+            psk: "",
+            l3Security: "None",
+            radiusServer: "None",
+            qos: "Silver (Best Effort)",
+            wmm: "Allowed",
+            flexLocalSwitch: false,
+            flexLocalAuth: false,
+          };
+          wlcState.flashMsg = "";
+          renderWlcGui(mountEl);
+          return;
+        }
+        if (act === "cancel-wlan") {
+          wlcState.editingWlanId = null;
+          wlcState.wlanDraft = null;
+          renderWlcGui(mountEl);
+          return;
+        }
+        if (act === "apply-wlan") {
+          syncWlanDraftInputs();
+          const d = wlcState.wlanDraft;
+          if (!d.profile.trim() && !d.ssid.trim()) {
+            showToast("Enter a Profile Name and SSID before clicking Apply.");
+            return;
+          }
+          d.profile = (d.profile || d.ssid).trim();
+          d.ssid = (d.ssid || d.profile).trim();
+          if (wlcState.editingWlanId === "new") {
+            wlcState.wlans.push({ ...d });
+            wlcState.flashMsg = `Created WLAN '${d.ssid}' (ID ${d.id}, ${d.enabled ? "Enabled" : "Disabled"}).`;
+          } else {
+            const idxW = wlcState.wlans.findIndex((w) => w.id === d.id);
+            if (idxW >= 0) wlcState.wlans[idxW] = { ...d };
+            wlcState.flashMsg = `Applied changes to WLAN '${d.ssid}' (ID ${d.id}).`;
+          }
+          wlcState.savedConfig = false;
+          wlcState.editingWlanId = null;
+          wlcState.wlanDraft = null;
+          renderWlcGui(mountEl);
+          return;
+        }
+        if (act === "toggle-new-if") {
+          wlcState.addingInterface = !wlcState.addingInterface;
+          renderWlcGui(mountEl);
+          return;
+        }
+        if (act === "save-new-if") {
+          const name = (mountEl.querySelector(".wlc-newif-name")?.value || "").trim();
+          const vlan = (mountEl.querySelector(".wlc-newif-vlan")?.value || "").trim();
+          const ip = (mountEl.querySelector(".wlc-newif-ip")?.value || "").trim() || "10.10.60.5";
+          const gw = (mountEl.querySelector(".wlc-newif-gw")?.value || "").trim() || "10.10.60.1";
+          const dhcp = (mountEl.querySelector(".wlc-newif-dhcp")?.value || "").trim() || "10.99.0.20";
+          if (!name || !vlan) {
+            showToast("Enter an Interface Name and VLAN ID.");
+            return;
+          }
+          wlcState.interfaces.push({ name, vlan, ip, mask: "255.255.255.0", gw, dhcp, type: "Dynamic" });
+          wlcState.addingInterface = false;
+          wlcState.savedConfig = false;
+          wlcState.flashMsg = `Created Dynamic Interface '${name}' mapped to VLAN ${vlan}.`;
+          renderWlcGui(mountEl);
+          return;
+        }
+        if (act === "cancel-ap") {
+          wlcState.editingApName = null;
+          renderWlcGui(mountEl);
+          return;
+        }
+        if (act === "apply-ap") {
+          const ap = wlcState.aps.find((a) => a.name === wlcState.editingApName);
+          if (ap) {
+            ap.mode = mountEl.querySelector(".wlc-ap-mode")?.value || ap.mode;
+            ap.ch24 = mountEl.querySelector(".wlc-ap-ch24")?.value || ap.ch24;
+            ap.ch5 = mountEl.querySelector(".wlc-ap-ch5")?.value || ap.ch5;
+            wlcState.savedConfig = false;
+            wlcState.flashMsg = `Updated ${ap.name}: Mode = ${ap.mode}, 2.4 GHz Ch ${ap.ch24}, 5 GHz Ch ${ap.ch5}.`;
+          }
+          wlcState.editingApName = null;
+          renderWlcGui(mountEl);
+          return;
+        }
+        if (act === "toggle-new-rad") {
+          wlcState.addingRadius = !wlcState.addingRadius;
+          renderWlcGui(mountEl);
+          return;
+        }
+        if (act === "save-new-rad") {
+          const ip = (mountEl.querySelector(".wlc-rad-ip")?.value || "").trim();
+          const port = (mountEl.querySelector(".wlc-rad-port")?.value || "1812").trim();
+          const secret = (mountEl.querySelector(".wlc-rad-secret")?.value || "").trim() || "CiscoRadius";
+          const label = (mountEl.querySelector(".wlc-rad-label")?.value || "RADIUS Server").trim();
+          if (!ip) {
+            showToast("Enter a RADIUS Server IP address.");
+            return;
+          }
+          const nextId = wlcState.radiusServers.length + 1;
+          wlcState.radiusServers.push({ id: nextId, ip, port, secret, label, enabled: true });
+          wlcState.addingRadius = false;
+          wlcState.savedConfig = false;
+          wlcState.flashMsg = `Added RADIUS Authentication Server ${ip} (UDP ${port}).`;
+          renderWlcGui(mountEl);
+        }
+      });
+    });
   }
 
   // Study Materials Hub Event Bindings

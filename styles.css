@@ -1373,7 +1373,7 @@ button.lab-inst-tag:hover {
   background: linear-gradient(180deg, #eef4fa 0%, #e2ecf6 100%);
   border-radius: 9px;
   border: 1px solid rgba(148, 163, 184, 0.26);
-  padding: 10px;
+  padding: 12px 14px;
   display: flex;
   justify-content: center;
   overflow-x: auto;
@@ -1381,7 +1381,7 @@ button.lab-inst-tag:hover {
 
 .exhibit-topo-svg {
   width: 100%;
-  max-width: 520px;
+  max-width: 780px;
   height: auto;
   display: block;
 }

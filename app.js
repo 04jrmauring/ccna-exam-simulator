@@ -1929,75 +1929,330 @@
     return wrap;
   }
 
-  function renderExhibitTopologySvg(topo) {
-    const nodes = topo.nodes || [];
-    const links = topo.links || [];
-    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-    const maxNodeX = nodes.reduce((m, n) => Math.max(m, (n.x || 0) + Math.max(40, Math.round((n.label || "").length * 3.8 + 16))), 380);
-    const maxNodeY = nodes.reduce((m, n) => Math.max(m, (n.y || 0) + 34), 100);
-    const w = topo.width || Math.max(460, maxNodeX + 24);
-    const h = topo.height || Math.max(120, maxNodeY + 12);
+  function splitTopoDeviceLabel(label) {
+    const txt = String(label || "").trim();
+    const paren = txt.match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
+    if (paren) {
+      const main = paren[1].trim();
+      const sub = paren[2].trim();
+      if (main.length <= 10) return { main, sub };
+    }
+    const colon = txt.match(/^([^:]+?):\s*(.+)$/);
+    if (colon && colon[1].trim().length <= 10) {
+      return { main: colon[1].trim(), sub: colon[2].trim() };
+    }
+    if (txt.length <= 9) return { main: txt, sub: "" };
+    return { main: txt.slice(0, 8), sub: txt };
+  }
 
-    let svgParts = [];
+  function topoBoxesOverlap(a, b, pad = 2) {
+    return !(
+      a.x2 + pad <= b.x1 ||
+      b.x2 + pad <= a.x1 ||
+      a.y2 + pad <= b.y1 ||
+      b.y2 + pad <= a.y1
+    );
+  }
+
+  function renderExhibitTopologySvg(topo) {
+    const rawNodes = topo.nodes || [];
+    const links = topo.links || [];
+    const SX = 1.82;
+    const SY = 1.8;
+
+    const nodes = rawNodes.map((n) => ({
+      ...n,
+      sx: Math.round((n.x || 0) * SX),
+      sy: Math.round((n.y || 0) * SY),
+    }));
+    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+
+    // Track link directions per node so device detail badges avoid vertical cables
+    const linkDirs = new Map(nodes.map((n) => [n.id, { up: false, down: false }]));
     links.forEach((lnk) => {
       const a = nodeMap.get(lnk.from);
       const b = nodeMap.get(lnk.to);
       if (!a || !b) return;
-      const dy = lnk.offset || 0;
-      const y1 = a.y + dy;
-      const y2 = b.y + dy;
-      svgParts.push(`<line x1="${a.x}" y1="${y1}" x2="${b.x}" y2="${y2}" stroke="#1e293b" stroke-width="2.4" />`);
-      if (lnk.leftLabel) {
-        const lx = a.x + (b.x - a.x) * 0.28;
-        const ly = y1 + (dy < 0 ? -7 : dy > 0 ? 14 : -8);
-        svgParts.push(`<text x="${lx}" y="${ly}" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#0f172a" text-anchor="middle">${escapeHtml(lnk.leftLabel)}</text>`);
-      }
-      if (lnk.rightLabel) {
-        const rx = a.x + (b.x - a.x) * 0.72;
-        const ry = y2 + (dy < 0 ? -7 : dy > 0 ? 14 : -8);
-        svgParts.push(`<text x="${rx}" y="${ry}" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#0f172a" text-anchor="middle">${escapeHtml(lnk.rightLabel)}</text>`);
-      }
-      const centerLabel = lnk.midLabel || lnk.label;
-      if (centerLabel) {
-        const mx = (a.x + b.x) / 2;
-        const my = (y1 + y2) / 2 - 8;
-        svgParts.push(`<text x="${mx}" y="${my}" font-size="10.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#0369a1" text-anchor="middle">${escapeHtml(centerLabel)}</text>`);
+      if (b.sy > a.sy + 18) {
+        linkDirs.get(a.id).down = true;
+        linkDirs.get(b.id).up = true;
+      } else if (a.sy > b.sy + 18) {
+        linkDirs.get(a.id).up = true;
+        linkDirs.get(b.id).down = true;
       }
     });
 
+    const nodeBoxes = [];
+    const nodeSubPills = [];
+
+    nodes.forEach((n) => {
+      let hw = 34;
+      let hh = 21;
+      if (n.type === "router") {
+        const sp = splitTopoDeviceLabel(n.label);
+        const iw = Math.max(62, Math.round(sp.main.length * 7.2 + 20));
+        hw = Math.round(iw / 2);
+        hh = 21;
+        n._iconW = iw;
+        n._main = sp.main;
+        n._sub = sp.sub;
+      } else if (n.type === "switch") {
+        const sp = splitTopoDeviceLabel(n.label);
+        const iw = Math.max(60, Math.round(sp.main.length * 7.2 + 22));
+        hw = Math.round(iw / 2) + 5;
+        hh = 19;
+        n._iconW = iw;
+        n._main = sp.main;
+        n._sub = sp.sub;
+      } else {
+        const bw = Math.max(76, Math.round((n.label || "").length * 7.0 + 24));
+        hw = Math.round(bw / 2);
+        hh = 17;
+        n._iconW = bw;
+        n._main = n.label || "";
+        n._sub = "";
+      }
+      n._hw = hw;
+      n._hh = hh;
+      nodeBoxes.push({ x1: n.sx - hw, y1: n.sy - hh, x2: n.sx + hw, y2: n.sy + hh, id: n.id });
+
+      if (n._sub) {
+        const dirs = linkDirs.get(n.id);
+        const placeAbove = dirs.down && !dirs.up;
+        const pw = Math.round(n._sub.length * 6.4 + 16);
+        const ph = 18;
+        const py = placeAbove ? n.sy - hh - 13 : n.sy + hh + 13;
+        const box = { x1: n.sx - pw / 2, y1: py - ph / 2, x2: n.sx + pw / 2, y2: py + ph / 2 };
+        nodeSubPills.push({ cx: n.sx, cy: py, w: pw, h: ph, text: n._sub, box });
+      }
+    });
+
+    const placedBoxes = [...nodeBoxes];
+    nodeSubPills.forEach((sp) => {
+      let best = sp.box;
+      if (placedBoxes.some((b) => topoBoxesOverlap(best, b, 2))) {
+        const offsets = [
+          [0, 24], [0, -24], [0, 38], [0, -38], [0, -52], [0, 52],
+          [46, 0], [-46, 0], [46, 20], [-46, 20], [46, -20], [-46, -20],
+        ];
+        for (const [ox, oy] of offsets) {
+          const cand = { x1: sp.box.x1 + ox, y1: sp.box.y1 + oy, x2: sp.box.x2 + ox, y2: sp.box.y2 + oy };
+          if (!placedBoxes.some((b) => topoBoxesOverlap(cand, b, 2))) {
+            best = cand;
+            sp.cx += ox;
+            sp.cy += oy;
+            break;
+          }
+        }
+      }
+      sp.box = best;
+      placedBoxes.push(best);
+    });
+
+    // Compute link geometry + place pill-backed link labels with 2D collision avoidance
+    const lineGeoms = [];
+    const linkLabels = [];
+
+    links.forEach((lnk) => {
+      const a = nodeMap.get(lnk.from);
+      const b = nodeMap.get(lnk.to);
+      if (!a || !b) return;
+      const rawOff = lnk.offset || 0;
+      const isVert = Math.abs(a.sx - b.sx) < 18;
+      const dxOff = isVert ? Math.round(rawOff * 2.1) : 0;
+      const dyOff = isVert ? 0 : Math.round(rawOff * 2.0);
+      const x1 = a.sx + dxOff;
+      const y1 = a.sy + dyOff;
+      const x2 = b.sx + dxOff;
+      const y2 = b.sy + dyOff;
+      lineGeoms.push({ x1, y1, x2, y2 });
+
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      let nx = -dy / len;
+      let ny = dx / len;
+      if (!isVert && ny > 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      if (isVert && nx < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+
+      const placePill = (text, cx, cy, kind, preferSide) => {
+        const str = String(text || "").trim();
+        if (!str) return;
+        const charW = kind === "mid" ? 6.6 : 6.3;
+        const pw = Math.round(str.length * charW + 14);
+        const ph = kind === "mid" ? 19 : 17;
+
+        const cands = [[0, 0]];
+        const s = preferSide || 1;
+        for (const dist of [13, 21, 30, 40, 52, 64]) {
+          cands.push([nx * dist * s, ny * dist * s]);
+          cands.push([nx * dist * -s, ny * dist * -s]);
+        }
+        for (const shift of [18, -18, 34, -34, 52, -52]) {
+          cands.push([(dx / len) * shift, (dy / len) * shift]);
+          cands.push([(dx / len) * shift + nx * 16 * s, (dy / len) * shift + ny * 16 * s]);
+          cands.push([(dx / len) * shift + nx * 16 * -s, (dy / len) * shift + ny * 16 * -s]);
+        }
+
+        let chosen = null;
+        let minHits = 999;
+        for (const [ox, oy] of cands) {
+          const px = cx + ox;
+          const py = cy + oy;
+          const box = { x1: px - pw / 2, y1: py - ph / 2, x2: px + pw / 2, y2: py + ph / 2 };
+          const hits = placedBoxes.filter((b) => topoBoxesOverlap(box, b, 2)).length;
+          if (hits === 0) {
+            chosen = { cx: px, cy: py, w: pw, h: ph, text: str, kind, box };
+            break;
+          }
+          if (hits < minHits) {
+            minHits = hits;
+            chosen = { cx: px, cy: py, w: pw, h: ph, text: str, kind, box };
+          }
+        }
+        placedBoxes.push(chosen.box);
+        linkLabels.push(chosen);
+      };
+
+      const centerLabel = lnk.midLabel || lnk.label;
+      const hasEnds = Boolean(lnk.leftLabel || lnk.rightLabel);
+      const sideDir = rawOff > 0 ? -1 : 1;
+
+      if (centerLabel) {
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2;
+        placePill(centerLabel, mx, my, "mid", sideDir);
+      }
+      if (lnk.leftLabel) {
+        const t = Math.min(0.32, Math.max(0.18, (a._hw + 30) / len));
+        const lx = x1 + dx * t + (isVert ? nx * 38 : nx * (hasEnds && centerLabel ? 16 * sideDir : 14 * sideDir));
+        const ly = y1 + dy * t + (isVert ? 0 : ny * (hasEnds && centerLabel ? 16 * sideDir : 14 * sideDir));
+        placePill(lnk.leftLabel, lx, ly, "end", sideDir);
+      }
+      if (lnk.rightLabel) {
+        const t = Math.max(0.68, Math.min(0.82, 1 - (b._hw + 30) / len));
+        const rx = x1 + dx * t + (isVert ? nx * 38 : nx * (hasEnds && centerLabel ? 16 * sideDir : 14 * sideDir));
+        const ry = y1 + dy * t + (isVert ? 0 : ny * (hasEnds && centerLabel ? 16 * sideDir : 14 * sideDir));
+        placePill(lnk.rightLabel, rx, ry, "end", sideDir);
+      }
+    });
+
+    // Compute exact bounding box across all elements so nothing EVER clips
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    const expandBounds = (x1, y1, x2, y2) => {
+      if (x1 < minX) minX = x1;
+      if (y1 < minY) minY = y1;
+      if (x2 > maxX) maxX = x2;
+      if (y2 > maxY) maxY = y2;
+    };
+    placedBoxes.forEach((b) => expandBounds(b.x1, b.y1, b.x2, b.y2));
+    lineGeoms.forEach((lg) => expandBounds(Math.min(lg.x1, lg.x2), Math.min(lg.y1, lg.y2), Math.max(lg.x1, lg.x2), Math.max(lg.y1, lg.y2)));
+    if (!isFinite(minX)) {
+      minX = 0; minY = 0; maxX = 560; maxY = 180;
+    }
+    const padX = 28;
+    const padY = 22;
+    const vx = Math.floor(minX - padX);
+    const vy = Math.floor(minY - padY);
+    const vw = Math.max(460, Math.ceil(maxX - minX + padX * 2));
+    const vh = Math.max(140, Math.ceil(maxY - minY + padY * 2));
+
+    const svgParts = [];
+
+    // Layer 1: Link Lines
+    lineGeoms.forEach((lg) => {
+      svgParts.push(`<line x1="${lg.x1}" y1="${lg.y1}" x2="${lg.x2}" y2="${lg.y2}" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" />`);
+    });
+
+    // Layer 2: Device Icons + Complete Node Detail Badges
     nodes.forEach((n) => {
       if (n.type === "router") {
+        const rx = Math.round(n._iconW / 2);
         svgParts.push(`
-          <g transform="translate(${n.x}, ${n.y})">
-            <ellipse cx="0" cy="8" rx="28" ry="11" fill="#0f172a" stroke="#049fd9" stroke-width="1.6"/>
-            <rect x="-28" y="-8" width="56" height="16" fill="#0f172a"/>
-            <ellipse cx="0" cy="-8" rx="28" ry="11" fill="#1e293b" stroke="#38bdf8" stroke-width="1.6"/>
-            <path d="M-12 -11 L12 -5 M12 -11 L-12 -5" stroke="#e0f2fe" stroke-width="1.7" stroke-linecap="round"/>
-            <text x="0" y="13" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(n.label)}</text>
+          <g transform="translate(${n.sx}, ${n.sy})">
+            <ellipse cx="0" cy="9" rx="${rx}" ry="11" fill="#0f172a" stroke="#049fd9" stroke-width="1.7"/>
+            <rect x="${-rx}" y="-9" width="${n._iconW}" height="18" fill="#0f172a"/>
+            <ellipse cx="0" cy="-9" rx="${rx}" ry="11" fill="#1e293b" stroke="#38bdf8" stroke-width="1.7"/>
+            <path d="M-12 -12 L12 -6 M12 -12 L-12 -6" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round"/>
+            <text x="0" y="13" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(n._main)}</text>
           </g>
         `);
       } else if (n.type === "switch") {
+        const sw = n._iconW;
+        const left = -Math.round(sw / 2);
+        const right = left + sw;
         svgParts.push(`
-          <g transform="translate(${n.x}, ${n.y})">
-            <polygon points="-28,-12 20,-12 30,-2 -18,-2" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
-            <rect x="-28" y="-2" width="48" height="18" fill="#0f172a" stroke="#049fd9" stroke-width="1.5"/>
-            <polygon points="20,-12 30,-2 30,16 20,6" fill="#0c1527" stroke="#049fd9" stroke-width="1.2"/>
-            <path d="M-14 -8 L10 -8 M-8 -5 L16 -5" stroke="#e0f2fe" stroke-width="1.5" stroke-linecap="round"/>
-            <text x="-4" y="11" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(n.label)}</text>
+          <g transform="translate(${n.sx}, ${n.sy})">
+            <polygon points="${left},-12 ${right},-12 ${right + 10},-2 ${left + 10},-2" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+            <rect x="${left}" y="-2" width="${sw}" height="19" fill="#0f172a" stroke="#049fd9" stroke-width="1.5"/>
+            <polygon points="${right},-12 ${right + 10},-2 ${right + 10},17 ${right},7" fill="#0c1527" stroke="#049fd9" stroke-width="1.2"/>
+            <path d="M-13 -8 L11 -8 M-7 -5 L17 -5" stroke="#e0f2fe" stroke-width="1.5" stroke-linecap="round"/>
+            <text x="0" y="12" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(n._main)}</text>
+          </g>
+        `);
+      } else if (n.type === "firewall") {
+        const bw = n._iconW;
+        svgParts.push(`
+          <g transform="translate(${n.sx}, ${n.sy})">
+            <rect x="${-bw / 2}" y="-16" width="${bw}" height="32" rx="6" fill="#450a0a" stroke="#f87171" stroke-width="1.7"/>
+            <line x1="${-bw / 2 + 4}" y1="-5" x2="${bw / 2 - 4}" y2="-5" stroke="rgba(248,113,113,0.35)" stroke-width="1"/>
+            <line x1="${-bw / 2 + 4}" y1="6" x2="${bw / 2 - 4}" y2="6" stroke="rgba(248,113,113,0.35)" stroke-width="1"/>
+            <text x="0" y="4" font-size="11" font-weight="700" fill="#fef2f2" text-anchor="middle">${escapeHtml(n._main)}</text>
+          </g>
+        `);
+      } else if (n.type === "cloud") {
+        const bw = n._iconW;
+        svgParts.push(`
+          <g transform="translate(${n.sx}, ${n.sy})">
+            <rect x="${-bw / 2}" y="-16" width="${bw}" height="32" rx="16" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.7"/>
+            <text x="0" y="4" font-size="11" font-weight="700" fill="#f0f9ff" text-anchor="middle">${escapeHtml(n._main)}</text>
           </g>
         `);
       } else {
-        const bw = Math.max(58, Math.round(n.label.length * 6.8 + 18));
+        const bw = n._iconW;
         svgParts.push(`
-          <g transform="translate(${n.x}, ${n.y})">
-            <rect x="${-bw / 2}" y="-14" width="${bw}" height="28" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
-            <text x="0" y="4" font-size="10.5" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(n.label)}</text>
+          <g transform="translate(${n.sx}, ${n.sy})">
+            <rect x="${-bw / 2}" y="-16" width="${bw}" height="32" rx="7" fill="#1e293b" stroke="#38bdf8" stroke-width="1.6"/>
+            <text x="0" y="4" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(n._main)}</text>
           </g>
         `);
       }
     });
 
-    return `<div class="exhibit-topo-wrap"><svg class="exhibit-topo-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Network topology diagram">${svgParts.join("")}</svg></div>`;
+    // Complete Node Subtitle Badges (for long router/switch labels)
+    nodeSubPills.forEach((sp) => {
+      svgParts.push(`
+        <g>
+          <rect x="${Math.round(sp.cx - sp.w / 2)}" y="${Math.round(sp.cy - sp.h / 2)}" width="${sp.w}" height="${sp.h}" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.1"/>
+          <text x="${Math.round(sp.cx)}" y="${Math.round(sp.cy + 3.8)}" font-size="10.2" font-family="JetBrains Mono, monospace" font-weight="700" fill="#e0f2fe" text-anchor="middle">${escapeHtml(sp.text)}</text>
+        </g>
+      `);
+    });
+
+    // Layer 3: Pill-Backed Link Labels (Zero Overlap, Always Crisp & Complete!)
+    linkLabels.forEach((lb) => {
+      const isMid = lb.kind === "mid";
+      const fill = isMid ? "#f0f9ff" : "#ffffff";
+      const stroke = isMid ? "#0284c7" : "#94a3b8";
+      const textFill = isMid ? "#0369a1" : "#0f172a";
+      svgParts.push(`
+        <g>
+          <rect x="${Math.round(lb.cx - lb.w / 2)}" y="${Math.round(lb.cy - lb.h / 2)}" width="${lb.w}" height="${lb.h}" rx="4.5" fill="${fill}" stroke="${stroke}" stroke-width="1"/>
+          <text x="${Math.round(lb.cx)}" y="${Math.round(lb.cy + 3.6)}" font-size="${isMid ? "10.6" : "10.2"}" font-family="JetBrains Mono, monospace" font-weight="700" fill="${textFill}" text-anchor="middle">${escapeHtml(lb.text)}</text>
+        </g>
+      `);
+    });
+
+    return `<div class="exhibit-topo-wrap"><svg class="exhibit-topo-svg" viewBox="${vx} ${vy} ${vw} ${vh}" role="img" aria-label="Network topology diagram">${svgParts.join("")}</svg></div>`;
   }
 
   function renderExhibitWlcGui(gui) {

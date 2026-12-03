@@ -2070,12 +2070,60 @@
     `;
   }
 
+  function renderExhibitIntfGui(ig) {
+    if (!ig) return "";
+    const lineCls =
+      ig.lineStatus === "up" && ig.protoStatus === "up"
+        ? "up"
+        : ig.lineStatus === "err-disabled"
+          ? "err"
+          : ig.lineStatus === "up" && ig.protoStatus === "down"
+            ? "warn"
+            : "down";
+    const statusLabel =
+      ig.lineStatus === "err-disabled"
+        ? "ERR-DISABLED"
+        : ig.lineStatus === "admin-down"
+          ? "ADMIN DOWN"
+          : `${String(ig.lineStatus || "down").toUpperCase()} / ${String(ig.protoStatus || "down").toUpperCase()}`;
+
+    const alertsHtml = (ig.alerts || [])
+      .map(
+        (a) =>
+          `<span class="eintf-alert ${escapeHtml(a.severity || "ok")}"><strong>${escapeHtml(a.label)}:</strong> ${escapeHtml(a.value)}</span>`
+      )
+      .join("");
+
+    return `
+      <div class="exhibit-intf-gui" role="region" aria-label="Cisco Interface Status GUI">
+        <div class="eintf-topbar">
+          <div class="eintf-title-group">
+            <span class="eintf-led ${lineCls}" aria-hidden="true"></span>
+            <strong class="eintf-name mono">${escapeHtml(ig.iface || "Interface")}</strong>
+            ${ig.desc ? `<span class="eintf-desc">— ${escapeHtml(ig.desc)}</span>` : ""}
+          </div>
+          <span class="eintf-status-pill ${lineCls}">${escapeHtml(statusLabel)}</span>
+        </div>
+        <div class="eintf-metrics-grid">
+          <div class="eintf-metric"><span>IP / Mode</span><strong class="mono">${escapeHtml(ig.ip || "—")}</strong></div>
+          <div class="eintf-metric"><span>Speed &amp; Duplex</span><strong class="mono">${escapeHtml(ig.speed || "Auto")} • ${escapeHtml(ig.duplex || "Auto")}</strong></div>
+          <div class="eintf-metric"><span>MTU / Reliability</span><strong class="mono">${escapeHtml(ig.mtu || "1500")} • ${escapeHtml(ig.reliability || "255/255")}</strong></div>
+          <div class="eintf-metric"><span>Tx / Rx Load</span><strong class="mono">${escapeHtml(ig.txLoad || "1/255")} / ${escapeHtml(ig.rxLoad || "1/255")}</strong></div>
+        </div>
+        ${alertsHtml ? `<div class="eintf-alerts-row">${alertsHtml}</div>` : ""}
+      </div>
+    `;
+  }
+
   function buildExhibitHtml(exhibit) {
     if (!exhibit) return "";
     const parts = [];
     parts.push(`<div class="exhibit-header"><span>${escapeHtml(exhibit.title || "Exhibit")}</span><span>CCNA Reference</span></div>`);
     if (exhibit.wlcGui || exhibit.type === "wlc-gui") {
       parts.push(renderExhibitWlcGui(exhibit.wlcGui || exhibit));
+    }
+    if (exhibit.intfGui || exhibit.type === "intf-gui") {
+      parts.push(renderExhibitIntfGui(exhibit.intfGui || exhibit));
     }
     const topoObj = exhibit.topology || (exhibit.type === "topology" && Array.isArray(exhibit.nodes) ? exhibit : null);
     if (topoObj) {
@@ -3395,6 +3443,7 @@
       if (secState.typeFilter === "drag-drop" && q.type !== "drag-drop") return false;
       if (secState.typeFilter === "exhibit" && !q.exhibit) return false;
       if (secState.typeFilter === "wlc-gui" && !q.wlcGuiQuestion && !(q.exhibit && q.exhibit.wlcGui)) return false;
+      if (secState.typeFilter === "intf-gui" && !q.intfGuiQuestion && !(q.exhibit && q.exhibit.intfGui)) return false;
       if (secState.typeFilter === "combined" && !q.combinedSections) return false;
       if (secState.sourceFilter === "custom" && !q.isCustom) return false;
       if (secState.sourceFilter === "core" && q.isCustom) return false;
@@ -3793,6 +3842,7 @@
       if (subset === "drag-drop" && q.type !== "drag-drop") return false;
       if (subset === "exhibit" && !q.exhibit) return false;
       if (subset === "wlc-gui" && !q.wlcGuiQuestion && !(q.exhibit && q.exhibit.wlcGui)) return false;
+      if (subset === "intf-gui" && !q.intfGuiQuestion && !(q.exhibit && q.exhibit.intfGui)) return false;
       if (subset === "combined" && !q.combinedSections) return false;
       return true;
     });

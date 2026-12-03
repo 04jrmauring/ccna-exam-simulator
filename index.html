@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CCNA 200-301 — Cisco Packet Tracer Lab &amp; 100Q Exam Simulator</title>
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
 </head>
 <body>
   <div class="app-shell">
@@ -65,7 +65,7 @@
             <circle cx="15.25" cy="14.75" r="2" />
           </svg>
           <span>CCNA Sections</span>
-          <span class="nav-count" id="sidebarBankCount">2,712 Q</span>
+          <span class="nav-count" id="sidebarBankCount">2,732 Q</span>
         </button>
 
         <button class="nav-item" data-view="virtual-labs">
@@ -106,7 +106,7 @@
         <div class="readiness-card">
           <div class="readiness-header">
             <span>Exam Pool</span>
-            <strong class="text-cisco" id="sidebarPoolCount">2,712 Q / 45 Labs</strong>
+            <strong class="text-cisco" id="sidebarPoolCount">2,732 Q / 45 Labs</strong>
           </div>
           <div class="mini-bar">
             <div class="mini-bar-fill" id="sidebarProgressFill" style="width: 2%"></div>
@@ -687,12 +687,13 @@
                 <option value="drag-drop">Drag &amp; Drop</option>
                 <option value="exhibit">With Exhibits Only</option>
                 <option value="wlc-gui">Wireless WLC GUI Only (25)</option>
+                <option value="intf-gui">Interface GUI / Counters Only (20)</option>
                 <option value="combined">Combined 2-Section Only (15)</option>
               </select>
               <select id="secSourceFilter" class="sec-select" aria-label="Filter by question source">
-                <option value="all">All Pool (2,712)</option>
+                <option value="all">All Pool (2,732)</option>
                 <option value="custom">Uploaded Mock Bank (1,124)</option>
-                <option value="core">Core + WLC GUI Bank (1,588)</option>
+                <option value="core">Core + GUI Bank (1,608)</option>
               </select>
               <select id="secStatusFilter" class="sec-select" aria-label="Filter by study status">
                 <option value="all">All Status</option>
@@ -755,6 +756,7 @@
                   <option value="drag-drop">Drag &amp; Drops Only</option>
                   <option value="exhibit">Exhibit Questions Only</option>
                   <option value="wlc-gui">Wireless WLC GUI Questions Only</option>
+                  <option value="intf-gui">Interface GUI / Counters Only</option>
                   <option value="combined">Combined 2-Section Curriculum Only</option>
                 </select>
               </div>
@@ -1048,9 +1050,10 @@
   <script src="data/drag_drops.js?v=15"></script>
   <script src="data/questions_custom.js?v=15"></script>
   <script src="data/questions_wireless_gui.js?v=22"></script>
+  <script src="data/questions_interface_gui.js?v=23"></script>
   <script src="data/labs.js?v=15"></script>
   <script src="data/labs_enterprise.js?v=15"></script>
   <script src="data/study_materials.js?v=21"></script>
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>

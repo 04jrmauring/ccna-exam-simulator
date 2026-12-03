@@ -15,6 +15,26 @@
     vlan: { desc: "Catalyst Vlans (SVI)", sub: { "<1-4094>": { desc: "VLAN interface number (e.g. 10)", cr: true } } },
   };
 
+  const SHOW_IFACE_SUFFIX = {
+    counters: { desc: "Show interface counters", sub: { errors: { desc: "Show interface error counters", cr: true } }, cr: true },
+    description: { desc: "Show interface description", cr: true },
+    etherchannel: { desc: "Show interface EtherChannel information", cr: true },
+    status: { desc: "Show interface line status", cr: true },
+    switchport: { desc: "Show interface switchport information", cr: true },
+    trunk: { desc: "Show interface trunking information", cr: true },
+  };
+  const SHOW_IFACE_TYPE_SUB = Object.fromEntries(
+    Object.entries(IFACE_TYPE_SUB).map(([k, v]) => [
+      k,
+      {
+        ...v,
+        sub: Object.fromEntries(
+          Object.entries(v.sub || {}).map(([sk, sv]) => [sk, { ...sv, sub: SHOW_IFACE_SUFFIX }])
+        ),
+      },
+    ])
+  );
+
   const SHOW_TREE = {
     "access-lists": { desc: "List access lists", sub: { "<acl>": { desc: "Specific ACL number or name", cr: true } }, cr: true },
     ap: { desc: "Access Point status (WLC/IOS-XE)", sub: { summary: { desc: "Summary of joined lightweight APs", cr: true } } },
@@ -51,6 +71,7 @@
     dhcp: { desc: "Dynamic Host Configuration Protocol status", sub: { lease: { desc: "Show DHCP addresses leased from a server", cr: true }, server: { desc: "Show DHCP servers we know about", cr: true } } },
     dot1x: { desc: "Dot1x (IEEE 802.1X) information", sub: { all: { desc: "Show all 802.1X details", cr: true }, interface: { desc: "Show 802.1X interface status", sub: IFACE_TYPE_SUB, cr: true } }, cr: true },
     environment: { desc: "Environmental monitor statistics", cr: true },
+    errdisable: { desc: "Error disable status and recovery", sub: { recovery: { desc: "Error disable recovery timer information", cr: true }, detect: { desc: "Error disable detection status", cr: true } }, cr: true },
     etherchannel: {
       desc: "EtherChannel information",
       sub: {
@@ -69,7 +90,7 @@
     interfaces: {
       desc: "Interface status and configuration",
       sub: {
-        ...IFACE_TYPE_SUB,
+        ...SHOW_IFACE_TYPE_SUB,
         counters: { desc: "Show interface counters", sub: { errors: { desc: "Show interface error counters", cr: true } }, cr: true },
         description: { desc: "Show interface description", cr: true },
         etherchannel: { desc: "Show interface EtherChannel information", cr: true },

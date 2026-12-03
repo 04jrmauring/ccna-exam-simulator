@@ -3700,6 +3700,7 @@
       if (secState.typeFilter === "wlc-gui" && !q.wlcGuiQuestion && !(q.exhibit && q.exhibit.wlcGui)) return false;
       if (secState.typeFilter === "intf-gui" && !q.intfGuiQuestion && !(q.exhibit && q.exhibit.intfGui)) return false;
       if (secState.typeFilter === "combined" && !q.combinedSections) return false;
+      if (secState.typeFilter === "ccnav7" && !q.ccnaV7Course) return false;
       if (secState.sourceFilter === "custom" && !q.isCustom) return false;
       if (secState.sourceFilter === "core" && q.isCustom) return false;
       const st = secState.progress[q.id] || "unanswered";
@@ -4099,6 +4100,7 @@
       if (subset === "wlc-gui" && !q.wlcGuiQuestion && !(q.exhibit && q.exhibit.wlcGui)) return false;
       if (subset === "intf-gui" && !q.intfGuiQuestion && !(q.exhibit && q.exhibit.intfGui)) return false;
       if (subset === "combined" && !q.combinedSections) return false;
+      if (subset === "ccnav7" && !q.ccnaV7Course) return false;
       return true;
     });
   }

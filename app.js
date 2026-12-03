@@ -1418,12 +1418,15 @@
     const exp = IOS_CLI ? IOS_CLI.expandCommand(sess.mode, cmd) : { ok: true, expanded: cmd };
     if (!exp.ok) {
       let errMsg = exp.error || "% Invalid input detected at '^' marker.";
-      if (sess.mode === "user" && !exp.error.includes("Ambiguous")) {
-        errMsg += " (Hint: type 'en' or 'enable' to enter Privileged EXEC mode, or '?' for available commands.)";
-      } else if (sess.mode === "priv" && !exp.error.includes("Ambiguous")) {
-        errMsg += " (Hint: type 'conf t' or 'configure terminal' to enter Global Configuration mode, or '?' for help.)";
-      } else if (sess.mode.startsWith("config") && /^sh(ow)?\b/i.test(cmd) && !exp.error.includes("Ambiguous")) {
-        errMsg += " (Hint: in configuration mode, prefix with 'do', e.g. 'do show vlan brief'.)";
+      const isIncompleteOrAmbiguous = errMsg.includes("Ambiguous") || errMsg.includes("Incomplete");
+      if (!isIncompleteOrAmbiguous) {
+        if (sess.mode === "user" && !exp.rootMatched) {
+          errMsg += "\n(Hint: type 'en' or 'enable' to enter Privileged EXEC mode, or '?' for available commands.)";
+        } else if (sess.mode === "priv" && !exp.rootMatched) {
+          errMsg += "\n(Hint: type 'conf t' or 'configure terminal' to enter Global Configuration mode, or '?' for help.)";
+        } else if (sess.mode.startsWith("config") && /^sh(ow)?\b/i.test(cmd)) {
+          errMsg += "\n(Hint: in configuration mode, prefix with 'do', e.g. 'do show vlan brief'.)";
+        }
       }
       sess.history.push({ type: "out", cls: "warn", text: errMsg });
       if (!explicitDevice) renderLab();

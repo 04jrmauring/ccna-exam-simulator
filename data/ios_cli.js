@@ -542,11 +542,11 @@
           range: {
             desc: "Interface range command",
             sub: {
-              ethernet: { desc: "Ethernet range", sub: { "<range>": { desc: "Port range", cr: true } } },
-              fastethernet: { desc: "FastEthernet range (e.g. 0/1 - 5)", sub: { "<range>": { desc: "Port range", cr: true } } },
-              gigabitethernet: { desc: "GigabitEthernet range (e.g. 0/1 - 2)", sub: { "<range>": { desc: "Port range", cr: true } } },
-              "port-channel": { desc: "Port-channel range", sub: { "<range>": { desc: "Port-channel range", cr: true } } },
-              vlan: { desc: "VLAN SVI range", sub: { "<range>": { desc: "VLAN range", cr: true } } },
+              ethernet: { desc: "Ethernet range", sub: { "<range>": { desc: "Port range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port number", cr: true } } } }, cr: true } } },
+              fastethernet: { desc: "FastEthernet range (e.g. 0/1 - 5)", sub: { "<range>": { desc: "Port range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port number", cr: true } } } }, cr: true } } },
+              gigabitethernet: { desc: "GigabitEthernet range (e.g. 0/1 - 2)", sub: { "<range>": { desc: "Port range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port number", cr: true } } } }, cr: true } } },
+              "port-channel": { desc: "Port-channel range", sub: { "<range>": { desc: "Port-channel range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port-channel number", cr: true } } } }, cr: true } } },
+              vlan: { desc: "VLAN SVI range", sub: { "<range>": { desc: "VLAN range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending VLAN number", cr: true } } } }, cr: true } } },
             },
           },
         },
@@ -684,7 +684,7 @@
           "access-list": { desc: "Configure IPv6 access-list", sub: { "<name>": { desc: "ACL name", cr: true } } },
           dhcp: { desc: "Configure IPv6 DHCP", sub: { pool: { desc: "Configure DHCPv6 pool", sub: { "<name>": { desc: "Pool name", cr: true } } } } },
           host: { desc: "Configure static IPv6 hostnames", sub: { "<name>": { desc: "Hostname", sub: { "<ipv6>": { desc: "IPv6 address", cr: true } } } } },
-          route: { desc: "Configure static IPv6 route", sub: { "<prefix/len>": { desc: "IPv6 prefix (e.g. ::/0)", sub: { ...IFACE_TYPE_SUB, "<next-hop>": { desc: "Next-hop IPv6 address", sub: { "<1-255>": { desc: "Administrative Distance", cr: true } }, cr: true } } } } },
+          route: { desc: "Configure static IPv6 route", sub: { "<prefix/len>": { desc: "IPv6 prefix (e.g. ::/0)", sub: { ...IFACE_TYPE_SUB, "<ipv6-next-hop>": { desc: "Next-hop IPv6 address", sub: { "<1-255>": { desc: "Administrative Distance", cr: true } }, cr: true } } } } },
           router: { desc: "Configure IPv6 routing protocol", sub: { ospf: { desc: "OSPFv3", sub: { "<1-65535>": { desc: "Process ID", cr: true } } } } },
           "unicast-routing": { desc: "Enable unicast IPv6 routing", cr: true },
         },
@@ -1313,7 +1313,102 @@
     return out;
   }
 
-  function matchKeyInNode(node, token) {
+  function isValidIpv4(tok) {
+    const parts = tok.split(".");
+    if (parts.length !== 4) return false;
+    return parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) >= 0 && Number(p) <= 255);
+  }
+
+  function isValidIpv6(tok) {
+    return tok.includes(":") && /^[0-9a-f:]+(\/\d{1,3})?$/i.test(tok);
+  }
+
+  function validatePlaceholderValue(phKey, token, opts) {
+    const low = token.toLowerCase();
+    const allowHostOrV6 = Boolean(opts && opts.allowHostOrV6);
+
+    // Numeric range: <min-max>
+    const rm = phKey.match(/^<(\d+)-(\d+)>$/);
+    if (rm) {
+      if (!/^\d+$/.test(token)) return false;
+      const n = Number(token);
+      return n >= Number(rm[1]) && n <= Number(rm[2]);
+    }
+
+    // Strict IPv4 addresses
+    if (/^<(ip|A\.B\.C\.D|src-ip|dst-ip|low-ip|high-ip|vip|next-hop|net|network|dest|inside-local|inside-global|local-ip|global-ip|ip-addr)>$/i.test(phKey)) {
+      if (isValidIpv4(token)) return true;
+      if (allowHostOrV6 && (isValidIpv6(token) || /^[a-z0-9][a-z0-9.-]*[a-z0-9]$/i.test(token))) return true;
+      return false;
+    }
+
+    // IPv4 prefix (IP or IP/cidr)
+    if (phKey === "<prefix>") {
+      const [ipPart, cidr] = token.split("/");
+      if (!isValidIpv4(ipPart)) return false;
+      if (cidr !== undefined && (!/^\d{1,2}$/.test(cidr) || Number(cidr) > 32)) return false;
+      return true;
+    }
+
+    // Subnet mask or wildcard
+    if (/^<(mask|wildcard|src-wildcard|dst-wildcard)>$/i.test(phKey)) {
+      if (isValidIpv4(token)) return true;
+      if (phKey === "<mask>" && /^\/\d{1,2}$/.test(token) && Number(token.slice(1)) <= 32) return true;
+      return false;
+    }
+
+    // IPv6 addresses / prefixes
+    if (/^<(ipv6|ipv6\/prefix|ipv6-prefix|ipv6-addr|ipv6-next-hop|link-local|prefix\/len)>$/i.test(phKey)) {
+      return isValidIpv6(token);
+    }
+
+    // Interface slot/port (e.g. 0/0, 0/1, 0/0.10, 0/0/0)
+    if (phKey === "<slot/port>") {
+      return /^\d+(?:\/\d+)*(?:\.\d+)?$/.test(token);
+    }
+
+    // Interface range (e.g. 0/1 or 0/1-2) and ending port (e.g. 2 or 0/2)
+    if (phKey === "<range>") {
+      return /^\d+(?:\/\d+)*(?:-\d+(?:\/\d+)*)?$/.test(token);
+    }
+    if (phKey === "<end-port>") {
+      return /^\d+(?:\/\d+)*$/.test(token);
+    }
+
+    // VLAN list (e.g. 10 or 10,20,30-40)
+    if (phKey === "<vlan-list>") {
+      if (!/^\d+(?:[,-]\d+)*$/.test(token)) return false;
+      return token.split(/[,-]/).every((v) => {
+        const n = Number(v);
+        return n >= 1 && n <= 4094;
+      });
+    }
+
+    // MAC address
+    if (phKey === "<H.H.H>") {
+      return /^([0-9a-f]{4}\.[0-9a-f]{4}\.[0-9a-f]{4}|([0-9a-f]{2}[:-]){5}[0-9a-f]{2})$/i.test(token);
+    }
+
+    // Port numbers
+    if (/^<(port|start-port)>$/i.test(phKey)) {
+      return /^\d+$/.test(token) && Number(token) >= 0 && Number(token) <= 65535;
+    }
+
+    // OSPF Area ID (numeric or dotted-decimal)
+    if (phKey === "<area-id>") {
+      return (/^\d+$/.test(token) && Number(token) <= 4294967295) || isValidIpv4(token);
+    }
+
+    // Pure numeric time/rate fields
+    if (/^<(min|sec|days|hours|minutes|bps)>$/i.test(phKey)) {
+      return /^\d+$/.test(token);
+    }
+
+    // General identifier/string placeholders (<name>, <text>, <acl>, <password>, etc.)
+    return low.length > 0;
+  }
+
+  function matchKeyInNode(node, token, opts) {
     const low = token.toLowerCase();
     const keys = Object.keys(node);
     const literalKeys = keys.filter((k) => !k.startsWith("<"));
@@ -1327,9 +1422,11 @@
     if (pref.length === 1) return { kind: "literal", key: pref[0], entry: node[pref[0]] };
     if (pref.length > 1) return { kind: "ambiguous", matches: pref };
 
-    // 3. Placeholder match (<ip>, <1-99>, <100-199>, <name>, etc.)
+    // 3. Validated placeholder match (<ip>, <1-99>, <100-199>, <name>, etc.)
     const placeholders = keys.filter((k) => k.startsWith("<"));
     if (placeholders.length > 0) {
+      const strict = Boolean(opts && opts.strict);
+      // Prefer numeric range match when token is digits
       if (/^\d+$/.test(low)) {
         const num = Number(low);
         const rangeMatch = placeholders.find((p) => {
@@ -1338,9 +1435,32 @@
         });
         if (rangeMatch) return { kind: "placeholder", key: rangeMatch, entry: node[rangeMatch] };
       }
-      return { kind: "placeholder", key: placeholders[0], entry: node[placeholders[0]] };
+      const validPh = placeholders.find((p) => validatePlaceholderValue(p, token, opts));
+      if (validPh) return { kind: "placeholder", key: validPh, entry: node[validPh] };
+      if (!strict) {
+        return { kind: "placeholder", key: placeholders[0], entry: node[placeholders[0]] };
+      }
     }
     return { kind: "none" };
+  }
+
+  function formatCaretError(rawInput, badToken, tokenIdx) {
+    const line = rawInput.trim();
+    let col = -1;
+    if (badToken) {
+      // Find approximate character offset of the offending token
+      const escaped = badToken.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`(?:^|\\s)(${escaped})(?=\\s|$|[0-9/.-])`, "i");
+      const m = re.exec(line);
+      if (m) {
+        col = m.index + (m[0].length - m[1].length);
+      } else {
+        col = line.toLowerCase().indexOf(badToken.toLowerCase());
+      }
+    }
+    if (col < 0) col = tokenIdx === 0 ? 0 : line.length;
+    const pointer = " ".repeat(Math.max(0, col)) + "^";
+    return `${line}\n${pointer}\n% Invalid input detected at '^' marker.`;
   }
 
   const SUBMODE_JUMP_KEYS = new Set(["interface", "line", "router", "vlan"]);
@@ -1414,7 +1534,7 @@
     return { entries: sortHelpEntries(entries), cr: hasTrailingSpace && currentCr, completedTokens };
   }
 
-  // Expand shortened Cisco IOS command (e.g., "sw tr na vl 99" -> "switchport trunk native vlan 99", "ex" -> "exit")
+  // Expand shortened Cisco IOS command with strict Cisco IOS syntax & typo validation
   function expandCommand(mode, rawInput) {
     const trimmed = rawInput.trim();
     if (!trimmed) return { ok: true, expanded: "", tokens: [], rootMatched: true };
@@ -1424,7 +1544,7 @@
     }
     if (/^wr(\s+mem(ory)?)?$/i.test(trimmed)) {
       if (mode === "user") {
-        return { ok: false, error: "% Invalid input detected at '^' marker. (Enter 'enable' first)" };
+        return { ok: false, error: formatCaretError(trimmed, "wr", 0) };
       }
       return { ok: true, expanded: "write memory", tokens: ["write", "memory"], rootMatched: true };
     }
@@ -1432,13 +1552,44 @@
       return { ok: true, expanded: "do write memory", tokens: ["do", "write", "memory"], rootMatched: true };
     }
 
+    // Handle Cisco IOS output pipe modifier ('| include', '| exclude', '| begin', '| section') on show commands
+    let mainPart = trimmed;
+    let pipeSuffix = "";
+    const pipePos = trimmed.indexOf("|");
+    if (pipePos >= 0) {
+      mainPart = trimmed.slice(0, pipePos).trim();
+      const rawPipe = trimmed.slice(pipePos + 1).trim();
+      const pipeTokens = rawPipe.split(/\s+/).filter(Boolean);
+      const PIPE_OPS = ["begin", "exclude", "include", "section"];
+      if (pipeTokens.length === 0) {
+        return { ok: false, error: "% Incomplete command." };
+      }
+      const opLow = pipeTokens[0].toLowerCase();
+      const opMatches = PIPE_OPS.filter((op) => op.startsWith(opLow));
+      if (opMatches.length === 0) {
+        return { ok: false, error: formatCaretError(trimmed, pipeTokens[0], 99) };
+      }
+      if (opMatches.length > 1) {
+        return { ok: false, error: `% Ambiguous command: "${trimmed}" (matches: ${opMatches.join(", ")})` };
+      }
+      if (pipeTokens.length < 2) {
+        return { ok: false, error: "% Incomplete command." };
+      }
+      pipeSuffix = ` | ${opMatches[0]} ${pipeTokens.slice(1).join(" ")}`;
+    }
+
     let root = IOS_TREES[mode] || IOS_TREES.config;
-    const tokens = tokenizeIos(trimmed);
+    const tokens = tokenizeIos(mainPart);
+    if (!tokens.length) {
+      return { ok: false, error: formatCaretError(trimmed, "|", 0) };
+    }
+
+    const strictOpts = { strict: true };
 
     // Authentic IOS submode-jump: e.g., typing "int g0/0" or "line vty 0 15" from config-router / config-vlan / config-acl
-    const firstTest = matchKeyInNode(root, tokens[0]);
+    const firstTest = matchKeyInNode(root, tokens[0], strictOpts);
     if (firstTest.kind === "none" && mode.startsWith("config-")) {
-      const globalTest = matchKeyInNode(IOS_TREES.config, tokens[0]);
+      const globalTest = matchKeyInNode(IOS_TREES.config, tokens[0], strictOpts);
       if (globalTest.kind === "literal" && SUBMODE_JUMP_KEYS.has(globalTest.key)) {
         root = IOS_TREES.config;
       }
@@ -1446,21 +1597,28 @@
 
     let node = root;
     let rootMatched = false;
+    let lastCr = false;
+    let allowRestOfLine = false;
+    let allowHostOrV6 = false;
     const expanded = [];
 
     for (let i = 0; i < tokens.length; i++) {
       const tok = tokens[i];
-      if (!node) {
+      if (allowRestOfLine) {
         expanded.push(tok);
         continue;
       }
-      let m = matchKeyInNode(node, tok);
+      if (!node) {
+        return { ok: false, rootMatched, error: formatCaretError(trimmed, tok, i) };
+      }
+      const stepOpts = { strict: true, allowHostOrV6 };
+      let m = matchKeyInNode(node, tok, stepOpts);
       if (m.kind === "ambiguous" && i + 1 < tokens.length) {
         const nextTok = tokens[i + 1];
         const viable = m.matches.filter((cand) => {
           const sub = node[cand] && node[cand].sub;
           if (!sub) return false;
-          const nm = matchKeyInNode(sub, nextTok);
+          const nm = matchKeyInNode(sub, nextTok, stepOpts);
           return nm.kind !== "none";
         });
         if (viable.length === 1) {
@@ -1472,21 +1630,31 @@
       }
       if (m.kind === "literal") {
         if (i === 0) rootMatched = true;
+        if (/^(ping|traceroute|telnet|ssh|connect)$/i.test(m.key)) allowHostOrV6 = true;
         expanded.push(m.key);
+        lastCr = Boolean(m.entry.cr);
         node = m.entry.sub || null;
       } else if (m.kind === "placeholder") {
         if (i === 0) rootMatched = true;
         expanded.push(tok);
+        lastCr = Boolean(m.entry.cr);
+        if (m.key === "<text>") allowRestOfLine = true;
         node = m.entry.sub || null;
       } else {
-        if (i === 0) {
-          return { ok: false, rootMatched: false, error: `% Invalid input detected at '^' marker.` };
-        }
-        expanded.push(tok);
+        return { ok: false, rootMatched, error: formatCaretError(trimmed, tok, i) };
       }
     }
 
-    return { ok: true, expanded: expanded.join(" "), tokens: expanded, rootMatched };
+    // Verify pipe only used on show / do show commands
+    if (pipeSuffix && !(expanded[0] === "show" || (expanded[0] === "do" && expanded[1] === "show"))) {
+      return { ok: false, rootMatched, error: formatCaretError(trimmed, "|", tokens.length) };
+    }
+
+    if (!lastCr) {
+      return { ok: false, rootMatched, error: "% Incomplete command." };
+    }
+
+    return { ok: true, expanded: expanded.join(" ") + pipeSuffix, tokens: expanded, rootMatched };
   }
 
   window.CISCO_IOS_CLI = {

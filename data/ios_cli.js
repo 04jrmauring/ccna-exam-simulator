@@ -543,9 +543,13 @@
             desc: "Interface range command",
             sub: {
               ethernet: { desc: "Ethernet range", sub: { "<range>": { desc: "Port range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port number", cr: true } } } }, cr: true } } },
-              fastethernet: { desc: "FastEthernet range (e.g. 0/1 - 5)", sub: { "<range>": { desc: "Port range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port number", cr: true } } } }, cr: true } } },
-              gigabitethernet: { desc: "GigabitEthernet range (e.g. 0/1 - 2)", sub: { "<range>": { desc: "Port range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port number", cr: true } } } }, cr: true } } },
+              fastethernet: { desc: "FastEthernet range (e.g. 0/1 - 4 or 0/1-4)", sub: { "<range>": { desc: "Port range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port number", cr: true } } } }, cr: true } } },
+              gigabitethernet: { desc: "GigabitEthernet range (e.g. 0/1 - 2 or 0/1-2)", sub: { "<range>": { desc: "Port range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port number", cr: true } } } }, cr: true } } },
+              loopback: { desc: "Loopback interface range", sub: { "<range>": { desc: "Loopback range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending loopback number", cr: true } } } }, cr: true } } },
               "port-channel": { desc: "Port-channel range", sub: { "<range>": { desc: "Port-channel range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port-channel number", cr: true } } } }, cr: true } } },
+              serial: { desc: "Serial interface range", sub: { "<range>": { desc: "Serial port range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port number", cr: true } } } }, cr: true } } },
+              tengigabitethernet: { desc: "TenGigabitEthernet range", sub: { "<range>": { desc: "Port range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending port number", cr: true } } } }, cr: true } } },
+              tunnel: { desc: "Tunnel interface range", sub: { "<range>": { desc: "Tunnel range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending tunnel number", cr: true } } } }, cr: true } } },
               vlan: { desc: "VLAN SVI range", sub: { "<range>": { desc: "VLAN range", sub: { "-": { desc: "End of range", sub: { "<end-port>": { desc: "Ending VLAN number", cr: true } } } }, cr: true } } },
             },
           },
@@ -1534,9 +1538,93 @@
     return { entries: sortHelpEntries(entries), cr: hasTrailingSpace && currentCr, completedTokens };
   }
 
+  function expandInterfaceRangeCommand(rawInput) {
+    // Supports all Cisco IOS / Packet Tracer interface range variants:
+    //   int range fa0/1-4 | int range fa0/1 - 4 | int range fa0/1 -4 | int range fa0/1- 4
+    //   int range fa0/1-0/4 | int range fa0/1-fa0/4 | int range fa0/1 - fa0/4
+    //   int range fa0/1, fa0/2 | int range fa0/1-2, fa0/4, gi0/1-2
+    const trimmed = rawInput.replace(/[\u2013\u2014]/g, "-").trim();
+    const headM = trimmed.match(/^(int(?:e(?:r(?:f(?:a(?:c(?:e)?)?)?)?)?)?)\s+(r(?:a(?:n(?:g(?:e)?)?)?)?)(?:\s+(.*))?$/i);
+    if (!headM) return null;
+    const body = (headM[3] || "").trim();
+    if (!body) {
+      return { ok: false, rootMatched: true, error: "% Incomplete command." };
+    }
+
+    const IF_TYPES = [
+      "ethernet",
+      "fastethernet",
+      "gigabitethernet",
+      "loopback",
+      "port-channel",
+      "serial",
+      "tengigabitethernet",
+      "tunnel",
+      "vlan",
+    ];
+    const resolveIfType = (abbr) => {
+      const low = String(abbr || "").toLowerCase();
+      if (!low) return null;
+      const exact = IF_TYPES.find((t) => t === low);
+      if (exact) return exact;
+      const pref = IF_TYPES.filter((t) => t.startsWith(low));
+      return pref.length === 1 ? pref[0] : null;
+    };
+
+    const segments = body.split(",").map((s) => s.trim());
+    if (segments.some((s) => !s)) {
+      return { ok: false, rootMatched: true, error: formatCaretError(trimmed, ",", 2) };
+    }
+
+    const normalizedSegs = [];
+    for (const seg of segments) {
+      // Split into start and optional end on '-' (while preserving 'port-channel')
+      const m = seg.match(/^([a-zA-Z]+(?:-channel)?)\s*(\d+(?:\/\d+)*)(?:\s*-\s*(?:([a-zA-Z]+(?:-channel)?)\s*)?(\d+(?:\/\d+)*))?$/i);
+      if (!m) {
+        const badTok = seg.split(/\s+/)[0] || seg;
+        return { ok: false, rootMatched: true, error: formatCaretError(trimmed, badTok, 2) };
+      }
+      const startType = resolveIfType(m[1]);
+      if (!startType) {
+        return { ok: false, rootMatched: true, error: formatCaretError(trimmed, m[1], 2) };
+      }
+      const startNum = m[2];
+      const endTypeRaw = m[3];
+      const endNumRaw = m[4];
+
+      if (endNumRaw !== undefined) {
+        if (endTypeRaw) {
+          const endType = resolveIfType(endTypeRaw);
+          if (!endType || endType !== startType) {
+            return { ok: false, rootMatched: true, error: formatCaretError(trimmed, endTypeRaw, 3) };
+          }
+        }
+        const sParts = startNum.split("/");
+        const eParts = endNumRaw.split("/");
+        // If end includes slot (e.g. 0/4), slot prefix must match start slot (0/)
+        if (eParts.length > 1) {
+          if (eParts.length !== sParts.length || eParts.slice(0, -1).join("/") !== sParts.slice(0, -1).join("/")) {
+            return { ok: false, rootMatched: true, error: formatCaretError(trimmed, endNumRaw, 4) };
+          }
+        }
+        const sLast = Number(sParts[sParts.length - 1]);
+        const eLast = Number(eParts[eParts.length - 1]);
+        if (!Number.isFinite(sLast) || !Number.isFinite(eLast) || eLast < sLast) {
+          return { ok: false, rootMatched: true, error: formatCaretError(trimmed, endNumRaw, 4) };
+        }
+        normalizedSegs.push(`${startType} ${startNum} - ${eLast}`);
+      } else {
+        normalizedSegs.push(`${startType} ${startNum}`);
+      }
+    }
+
+    const expandedStr = `interface range ${normalizedSegs.join(", ")}`;
+    return { ok: true, expanded: expandedStr, tokens: expandedStr.split(/\s+/), rootMatched: true };
+  }
+
   // Expand shortened Cisco IOS command with strict Cisco IOS syntax & typo validation
   function expandCommand(mode, rawInput) {
-    const trimmed = rawInput.trim();
+    const trimmed = rawInput.replace(/[\u2013\u2014]/g, "-").trim();
     if (!trimmed) return { ok: true, expanded: "", tokens: [], rootMatched: true };
 
     if (/^ex(i(t)?)?$/i.test(trimmed)) {
@@ -1550,6 +1638,9 @@
     }
     if (/^do\s+wr(\s+mem(ory)?)?$/i.test(trimmed) && mode.startsWith("config")) {
       return { ok: true, expanded: "do write memory", tokens: ["do", "write", "memory"], rootMatched: true };
+    }
+    if (mode.startsWith("config") && /^int(?:e(?:r(?:f(?:a(?:c(?:e)?)?)?)?)?)?\s+r(?:a(?:n(?:g(?:e)?)?)?)?(?:\s|$)/i.test(trimmed)) {
+      return expandInterfaceRangeCommand(trimmed);
     }
 
     // Handle Cisco IOS output pipe modifier ('| include', '| exclude', '| begin', '| section') on show commands

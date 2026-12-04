@@ -38,21 +38,26 @@
   }
 
   function expandInterfaceRange(rawSpec) {
-    const clean = String(rawSpec || "").trim();
-    // Match e.g. "gigabitethernet 0/1 - 2" or "fastethernet 0/1 - 4"
-    const rangeM = clean.match(/^([a-zA-Z-]+)\s*(\d+\/|\d+\/\d+\/)?(\d+)\s*-\s*(\d+)$/);
-    if (rangeM) {
-      const prefix = rangeM[1];
-      const slot = rangeM[2] || "";
-      const start = Number(rangeM[3]);
-      const end = Number(rangeM[4]);
-      const out = [];
-      for (let i = start; i <= Math.min(end, start + 24); i++) {
-        out.push(shortIfName(`${prefix}${slot}${i}`));
+    const clean = String(rawSpec || "").replace(/[\u2013\u2014]/g, "-").trim();
+    const out = [];
+    clean.split(",").forEach((seg) => {
+      const part = seg.trim();
+      if (!part) return;
+      // Match e.g. "fastethernet 0/1 - 4", "fa0/1-4", "fa0/1 - fa0/4", "fa0/1 - 0/4"
+      const rangeM = part.match(/^([a-zA-Z]+(?:-channel)?)\s*(\d+\/|\d+\/\d+\/)?(\d+)\s*-\s*(?:[a-zA-Z]+(?:-channel)?\s*)?(?:\d+\/|\d+\/\d+\/)?(\d+)$/);
+      if (rangeM) {
+        const prefix = rangeM[1];
+        const slot = rangeM[2] || "";
+        const start = Number(rangeM[3]);
+        const end = Number(rangeM[4]);
+        for (let i = start; i <= Math.min(end, start + 24); i++) {
+          out.push(shortIfName(`${prefix}${slot}${i}`));
+        }
+        return;
       }
-      return out;
-    }
-    return clean.split(/\s*,\s*/).map((part) => shortIfName(part.trim())).filter(Boolean);
+      out.push(shortIfName(part));
+    });
+    return out.filter(Boolean);
   }
 
   function maskToCidr(mask) {

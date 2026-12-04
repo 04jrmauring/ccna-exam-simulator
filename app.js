@@ -1873,6 +1873,12 @@
 
   function splitTopoDeviceLabel(label) {
     const txt = String(label || "").trim();
+    if (txt.includes("\n")) {
+      const parts = txt.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        return { main: parts[0], sub: parts.slice(1).join(" ") };
+      }
+    }
     const paren = txt.match(/^([^(]+?)\s*\(([^)]+)\)\s*$/);
     if (paren) {
       const main = paren[1].trim();
@@ -1889,6 +1895,10 @@
 
   function wrapTopoBoxLines(label) {
     const txt = String(label || "").trim();
+    if (txt.includes("\n")) {
+      const parts = txt.split(/\n+/).map((p) => p.trim()).filter(Boolean);
+      if (parts.length >= 2) return parts.slice(0, 2);
+    }
     if (txt.length <= 18) return [txt];
     const parenIdx = txt.indexOf(" (");
     if (parenIdx >= 3 && parenIdx <= txt.length - 4) {
@@ -1965,6 +1975,31 @@
       sx: Math.round((n.x || 0) * SX),
       sy: Math.round((n.y || 0) * SY),
     }));
+
+    // Snap nearly-aligned rows & columns so horizontal/vertical links are ruler-straight
+    const snapAxis = (coordKey, tol) => {
+      const sorted = nodes.slice().sort((a, b) => a[coordKey] - b[coordKey]);
+      let cluster = [];
+      const flush = () => {
+        if (cluster.length > 1) {
+          const avg = Math.round(cluster.reduce((s, n) => s + n[coordKey], 0) / cluster.length);
+          cluster.forEach((n) => { n[coordKey] = avg; });
+        }
+        cluster = [];
+      };
+      sorted.forEach((n) => {
+        if (cluster.length === 0 || Math.abs(n[coordKey] - cluster[0][coordKey]) <= tol) {
+          cluster.push(n);
+        } else {
+          flush();
+          cluster.push(n);
+        }
+      });
+      flush();
+    };
+    snapAxis("sy", 18);
+    snapAxis("sx", 18);
+
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
     const tableNotes = extractNodeTableAnnotations(tableObj);
 
@@ -1980,9 +2015,8 @@
       else if (a.sx > b.sx + 24) { linkDirs.get(a.id).left = true; linkDirs.get(b.id).right = true; }
     });
 
-    const nodeBoxes = [];
-    const nodeSubPills = [];
-
+    // Pass 1: Measure every node's exact dimensions and collect detail lines
+    const nodeDetailsMap = new Map();
     nodes.forEach((n) => {
       let hw = 40;
       let hh = 23;
@@ -2033,6 +2067,44 @@
 
       n._hw = hw;
       n._hh = hh;
+      nodeDetailsMap.set(n.id, detailLines);
+    });
+
+    // Pass 2: Guarantee minimum node-to-node separation (zero overlaps, clean breathing room!)
+    const MIN_GAP_X = 28;
+    const MIN_GAP_Y = 26;
+    for (let iter = 0; iter < 8; iter++) {
+      let moved = false;
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i];
+          const b = nodes[j];
+          const overlapX = (a._hw + b._hw + MIN_GAP_X) - Math.abs(a.sx - b.sx);
+          const overlapY = (a._hh + b._hh + MIN_GAP_Y) - Math.abs(a.sy - b.sy);
+          if (overlapX > 0 && overlapY > 0) {
+            if (Math.abs(a.sy - b.sy) <= 24 || overlapX <= overlapY) {
+              const push = Math.ceil(overlapX / 2);
+              if (a.sx <= b.sx) { a.sx -= push; b.sx += push; }
+              else { a.sx += push; b.sx -= push; }
+            } else {
+              const push = Math.ceil(overlapY / 2);
+              if (a.sy <= b.sy) { a.sy -= push; b.sy += push; }
+              else { a.sy += push; b.sy -= push; }
+            }
+            moved = true;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+
+    const nodeBoxes = [];
+    const nodeSubPills = [];
+
+    nodes.forEach((n) => {
+      const hw = n._hw;
+      const hh = n._hh;
+      const detailLines = nodeDetailsMap.get(n.id) || [];
       nodeBoxes.push({ x1: n.sx - hw, y1: n.sy - hh, x2: n.sx + hw, y2: n.sy + hh, id: n.id });
 
       if (detailLines.length > 0) {

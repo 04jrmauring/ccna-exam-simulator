@@ -746,6 +746,262 @@
       "D"
     ],
     "explanation": "For /125, block size = 8 (0x8). Inside 0x80–0x8f, the two /125 blocks are 0x80–0x87 and 0x88–0x8f. Because 0x8c lies in 0x88–0x8f, the subnet prefix is 2001:db8:200::88/125 (::88 is Subnet-Router Anycast), first usable is 2001:db8:200::89 (C), and last usable is 2001:db8:200::8f (D). ::87 is in the previous subnet and ::90 is in the next subnet."
+  },
+  {
+    "id": "IPV6C-26",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — /122 Hex Offset (+3f)",
+    "ipv6CidrQuestion": true,
+    "stem": "Using the IPv6 /120–/128 last-byte hex offset method, you are assigned 2001:db8::/122. What are the host bits, total addresses, first usable host, last usable host, and last-byte hex offset?",
+    "options": [
+      { "key": "A", "text": "6 host bits | 64 total | First: 2001:db8::1 | Last: 2001:db8::3f | Offset: +3f (63)" },
+      { "key": "B", "text": "6 host bits | 64 total | First: 2001:db8::1 | Last: 2001:db8::3e | Offset: +3e (62)" },
+      { "key": "C", "text": "5 host bits | 32 total | First: 2001:db8::1 | Last: 2001:db8::1f | Offset: +1f (31)" },
+      { "key": "D", "text": "7 host bits | 128 total | First: 2001:db8::1 | Last: 2001:db8::7f | Offset: +7f (127)" }
+    ],
+    "correct": "A",
+    "explanation": "For /122: host bits = 128 - 122 = 6, total addresses = 2^6 = 64, last-byte hex offset = 64 - 1 = 63 = +3f. Starting at 2001:db8::0, first usable host is 2001:db8::1 and last usable host is 2001:db8::3f."
+  },
+  {
+    "id": "IPV6C-27",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — /123 Hex Offset (+1f)",
+    "ipv6CidrQuestion": true,
+    "stem": "An IPv6 subnet is allocated as 2001:db8::/123. What are the first usable host, last usable host, and last-byte hex offset for this prefix?",
+    "options": [
+      { "key": "A", "text": "First: 2001:db8::1 | Last: 2001:db8::1e | Offset: +1e (30)" },
+      { "key": "B", "text": "First: 2001:db8::1 | Last: 2001:db8::1f | Offset: +1f (31)" },
+      { "key": "C", "text": "First: 2001:db8::1 | Last: 2001:db8::f  | Offset: +f (15)" },
+      { "key": "D", "text": "First: 2001:db8::0 | Last: 2001:db8::1f | Offset: +1f (31)" }
+    ],
+    "correct": "B",
+    "explanation": "A /123 has 128 - 123 = 5 host bits (2^5 = 32 total addresses). The last-byte hex offset is 32 - 1 = 31 = +1f. Reserving ::0 for Subnet-Router Anycast leaves first usable 2001:db8::1 and last usable 2001:db8::1f."
+  },
+  {
+    "id": "IPV6C-28",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — /125 Hex Offset (+7)",
+    "ipv6CidrQuestion": true,
+    "stem": "What are the total addresses, first usable host, last usable host, and last-byte hex offset for 2001:db8::/125?",
+    "options": [
+      { "key": "A", "text": "8 total | First: 2001:db8::1 | Last: 2001:db8::6 | Offset: +6 (6)" },
+      { "key": "B", "text": "8 total | First: 2001:db8::1 | Last: 2001:db8::7 | Offset: +7 (7)" },
+      { "key": "C", "text": "4 total | First: 2001:db8::1 | Last: 2001:db8::3 | Offset: +3 (3)" },
+      { "key": "D", "text": "16 total | First: 2001:db8::1 | Last: 2001:db8::f | Offset: +f (15)" }
+    ],
+    "correct": "B",
+    "explanation": "A /125 leaves 3 host bits (2^3 = 8 total addresses). The last-byte hex offset is 8 - 1 = 7 (+7), giving first usable 2001:db8::1 and last usable 2001:db8::7."
+  },
+  {
+    "id": "IPV6C-29",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — /126 Hex Offset (+3)",
+    "ipv6CidrQuestion": true,
+    "stem": "For the IPv6 subnet 2001:db8::/126, what are the first usable host, last usable host, and last-byte hex offset?",
+    "options": [
+      { "key": "A", "text": "First: 2001:db8::1 | Last: 2001:db8::2 | Offset: +2 (2)" },
+      { "key": "B", "text": "First: 2001:db8::1 | Last: 2001:db8::3 | Offset: +3 (3)" },
+      { "key": "C", "text": "First: 2001:db8::0 | Last: 2001:db8::3 | Offset: +3 (3)" },
+      { "key": "D", "text": "First: 2001:db8::1 | Last: 2001:db8::4 | Offset: +4 (4)" }
+    ],
+    "correct": "B",
+    "explanation": "A /126 leaves 2 host bits (2^2 = 4 total addresses). The last-byte hex offset is +3 (3), giving first usable 2001:db8::1 and last usable 2001:db8::3 (all-1s is usable in IPv6 because there is no broadcast)."
+  },
+  {
+    "id": "IPV6C-30",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — /127 P2P Range",
+    "ipv6CidrQuestion": true,
+    "stem": "Based on the /120–/128 IPv6 Subnet Cheat Sheet (RFC 6164), what are the first usable host, last usable host, and last-byte hex offset for 2001:db8::/127?",
+    "options": [
+      { "key": "A", "text": "First: 2001:db8::1 | Last: 2001:db8::1 | Offset: +0 (0)" },
+      { "key": "B", "text": "First: 2001:db8::0 | Last: 2001:db8::1 | Offset: +1 (1)" },
+      { "key": "C", "text": "First: 2001:db8::1 | Last: 2001:db8::2 | Offset: +1 (1)" },
+      { "key": "D", "text": "First: 2001:db8::0 | Last: 2001:db8::3 | Offset: +3 (3)" }
+    ],
+    "correct": "B",
+    "explanation": "A /127 leaves 1 host bit (2 total addresses, hex offset +1). Per RFC 6164 for point-to-point router links, Subnet-Router Anycast is disabled so BOTH 2001:db8::0 (first) and 2001:db8::1 (last) are usable."
+  },
+  {
+    "id": "IPV6C-31",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — /128 Host Prefix",
+    "ipv6CidrQuestion": true,
+    "stem": "According to the IPv6 /120–/128 subnet table, what are the host bits, total addresses, first usable host, last usable host, and hex offset for 2001:db8::/128?",
+    "options": [
+      { "key": "A", "text": "0 host bits | 1 total | First: 2001:db8::0 | Last: 2001:db8::0 | Offset: +0 (0)" },
+      { "key": "B", "text": "0 host bits | 0 total | First: None | Last: None | Offset: +0 (0)" },
+      { "key": "C", "text": "1 host bit  | 2 total | First: 2001:db8::0 | Last: 2001:db8::1 | Offset: +1 (1)" },
+      { "key": "D", "text": "0 host bits | 1 total | First: 2001:db8::1 | Last: 2001:db8::1 | Offset: +1 (1)" }
+    ],
+    "correct": "A",
+    "explanation": "A /128 has 0 host bits (2^0 = 1 total address, offset +0). The single exact address 2001:db8::0 is both the first and last usable address, used for router Loopback interfaces and host routes."
+  },
+  {
+    "id": "IPV6C-32",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — Matching Hex Offset to Prefix",
+    "ipv6CidrQuestion": true,
+    "stem": "An engineer calculates the last usable address of an IPv6 subnet by adding hex offset +7f (127 decimal) to the subnet's starting address. Which CIDR prefix length is the engineer subnetting?",
+    "options": [
+      { "key": "A", "text": "/120" },
+      { "key": "B", "text": "/121" },
+      { "key": "C", "text": "/122" },
+      { "key": "D", "text": "/124" }
+    ],
+    "correct": "B",
+    "explanation": "An offset of +7f (127 decimal) corresponds to 128 total addresses (2^7 = 128), which is 7 host bits: 128 - 7 = /121."
+  },
+  {
+    "id": "IPV6C-33",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — Applying +1f Offset to Non-Zero Base",
+    "ipv6CidrQuestion": true,
+    "stem": "Using the /123 hex offset (+1f), what is the last usable IPv6 host address of the subnet 2001:db8:abcd::80/123?",
+    "options": [
+      { "key": "A", "text": "2001:db8:abcd::8f" },
+      { "key": "B", "text": "2001:db8:abcd::9e" },
+      { "key": "C", "text": "2001:db8:abcd::9f" },
+      { "key": "D", "text": "2001:db8:abcd::bf" }
+    ],
+    "correct": "C",
+    "explanation": "For /123, the last-byte hex offset is +1f (31 decimal). Adding 0x80 + 0x1f = 0x9f (128 + 31 = 159), so the last usable host address is 2001:db8:abcd::9f (first usable: ::81)."
+  },
+  {
+    "id": "IPV6C-34",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — Applying +3f Offset to Non-Zero Base",
+    "ipv6CidrQuestion": true,
+    "stem": "Using the /122 hex offset (+3f), what are the first usable and last usable IPv6 addresses of 2001:db8:abcd::80/122?",
+    "options": [
+      { "key": "A", "text": "First: 2001:db8:abcd::81 | Last: 2001:db8:abcd::bf" },
+      { "key": "B", "text": "First: 2001:db8:abcd::81 | Last: 2001:db8:abcd::9f" },
+      { "key": "C", "text": "First: 2001:db8:abcd::81 | Last: 2001:db8:abcd::ff" },
+      { "key": "D", "text": "First: 2001:db8:abcd::80 | Last: 2001:db8:abcd::bf" }
+    ],
+    "correct": "A",
+    "explanation": "For /122, the last-byte hex offset is +3f (63 decimal). Adding 0x80 + 0x3f = 0xbf (128 + 63 = 191). Therefore, first usable = 2001:db8:abcd::81 and last usable = 2001:db8:abcd::bf."
+  },
+  {
+    "id": "IPV6C-35",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — Applying +3 Offset to Non-Zero Base",
+    "ipv6CidrQuestion": true,
+    "stem": "Using the /126 hex offset (+3), what are the first usable and last usable IPv6 addresses of 2001:db8:abcd::10/126?",
+    "options": [
+      { "key": "A", "text": "First: 2001:db8:abcd::11 | Last: 2001:db8:abcd::12" },
+      { "key": "B", "text": "First: 2001:db8:abcd::11 | Last: 2001:db8:abcd::13" },
+      { "key": "C", "text": "First: 2001:db8:abcd::11 | Last: 2001:db8:abcd::14" },
+      { "key": "D", "text": "First: 2001:db8:abcd::10 | Last: 2001:db8:abcd::13" }
+    ],
+    "correct": "B",
+    "explanation": "For /126, the last-byte hex offset is +3 (4 total addresses, 3 usable). Adding 0x10 + 0x3 = 0x13, giving first usable 2001:db8:abcd::11 and last usable 2001:db8:abcd::13."
+  },
+  {
+    "id": "IPV6C-36",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — Prefix Sizing for 25 Hosts",
+    "ipv6CidrQuestion": true,
+    "stem": "Refer to the exhibit. A small out-of-band management network requires exactly 25 usable IPv6 unicast host addresses with minimal wasted space. Which prefix from the IPv6 /120–/128 table should you choose?",
+    "exhibit": {
+      "title": "IPv6 Subnet Cheat Sheet (/120 to /128)",
+      "table": {
+        "headers": ["Prefix", "Host Bits", "Total Addresses", "Hex Offset (Last Byte)"],
+        "rows": [
+          ["/121", "7", "128", "+ 7f (127)"],
+          ["/122", "6", "64", "+ 3f (63)"],
+          ["/123", "5", "32", "+ 1f (31)"],
+          ["/124", "4", "16", "+ f (15)"],
+          ["/125", "3", "8", "+ 7 (7)"]
+        ]
+      }
+    },
+    "options": [
+      { "key": "A", "text": "/124 (16 total, 15 usable)" },
+      { "key": "B", "text": "/123 (32 total, 31 usable)" },
+      { "key": "C", "text": "/122 (64 total, 63 usable)" },
+      { "key": "D", "text": "/125 (8 total, 7 usable)" }
+    ],
+    "correct": "B",
+    "explanation": "A /124 provides only 15 usable hosts (too small), while a /123 has 5 host bits = 32 total addresses (31 usable, hex offset +1f), which satisfies 25 hosts with the least wasted address space."
+  },
+  {
+    "id": "IPV6C-37",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — Prefix Sizing for 50 Hosts",
+    "ipv6CidrQuestion": true,
+    "stem": "You need an IPv6 subnet that accommodates 50 management devices with the tightest possible prefix length between /120 and /128. Which prefix length and last-byte hex offset meet this requirement?",
+    "options": [
+      { "key": "A", "text": "/123 with hex offset +1f (32 total)" },
+      { "key": "B", "text": "/122 with hex offset +3f (64 total)" },
+      { "key": "C", "text": "/121 with hex offset +7f (128 total)" },
+      { "key": "D", "text": "/120 with hex offset +ff (256 total)" }
+    ],
+    "correct": "B",
+    "explanation": "To support 50 usable hosts, 5 host bits (/123 = 31 usable) is insufficient; 6 host bits (/122 = 64 total, 63 usable, hex offset +3f) is the tightest prefix that fits 50 hosts."
+  },
+  {
+    "id": "IPV6C-38",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — Prefix Sizing for 100 Hosts",
+    "ipv6CidrQuestion": true,
+    "stem": "A lab VLAN needs 100 IPv6 host addresses using the tightest prefix in the /120–/128 range. Which prefix should be chosen, and what is the last usable address if the subnet begins at 2001:db8::?",
+    "options": [
+      { "key": "A", "text": "/120  |  Last usable: 2001:db8::ff" },
+      { "key": "B", "text": "/121  |  Last usable: 2001:db8::7f" },
+      { "key": "C", "text": "/122  |  Last usable: 2001:db8::3f" },
+      { "key": "D", "text": "/121  |  Last usable: 2001:db8::7e" }
+    ],
+    "correct": "B",
+    "explanation": "A /122 holds only 63 usable hosts, whereas a /121 (7 host bits, 128 total, 127 usable, hex offset +7f) fits 100 hosts tightly. Starting at 2001:db8::0, the last usable address is 2001:db8::7f."
+  },
+  {
+    "id": "IPV6C-39",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — Next Subnet Boundary Math",
+    "ipv6CidrQuestion": true,
+    "stem": "An engineer assigns 2001:db8:5::/124 (offset +f, range ::0 through ::f) to Subnet 1. What is the subnet prefix and last usable address of the IMMEDIATELY NEXT contiguous /124 subnet (Subnet 2)?",
+    "options": [
+      { "key": "A", "text": "Subnet 2: 2001:db8:5::10/124  |  Last usable: 2001:db8:5::1f" },
+      { "key": "B", "text": "Subnet 2: 2001:db8:5::10/124  |  Last usable: 2001:db8:5::1e" },
+      { "key": "C", "text": "Subnet 2: 2001:db8:5::f/124   |  Last usable: 2001:db8:5::1f" },
+      { "key": "D", "text": "Subnet 2: 2001:db8:5::20/124  |  Last usable: 2001:db8:5::2f" }
+    ],
+    "correct": "A",
+    "explanation": "Adding 1 to the last address of Subnet 1 (::f + 1 = ::10) starts Subnet 2 at 2001:db8:5::10/124. Adding the /124 hex offset (+f) yields last usable address 2001:db8:5::1f (first usable ::11)."
+  },
+  {
+    "id": "IPV6C-40",
+    "sectionCode": "1.0",
+    "section": "1.0 Network Fundamentals",
+    "subtopic": "IPv6 Cheat Sheet — Comparing First Usable Rules (/120–/128)",
+    "ipv6CidrQuestion": true,
+    "type": "multi",
+    "chooseCount": 2,
+    "stem": "Refer to the IPv6 /120–/128 Subnet Cheat Sheet. For which TWO prefix lengths starting at 2001:db8:: is 2001:db8::0 itself considered a valid FIRST usable host address? (Choose two.)",
+    "options": [
+      { "key": "A", "text": "/124" },
+      { "key": "B", "text": "/126" },
+      { "key": "C", "text": "/127 (RFC 6164 Point-to-Point)" },
+      { "key": "D", "text": "/128 (Single Host / Loopback)" },
+      { "key": "E", "text": "/120" }
+    ],
+    "correct": ["C", "D"],
+    "explanation": "For /120 through /126, the all-0s host address (2001:db8::0) is reserved as the Subnet-Router Anycast address, so first usable starts at ::1. Only /127 (RFC 6164 disables anycast on P2P links: ::0 and ::1 both usable) and /128 (single host/loopback address) use 2001:db8::0 as the first usable address."
   }
 ];
 

@@ -3751,6 +3751,7 @@
       if (secState.typeFilter === "intf-gui" && !q.intfGuiQuestion && !(q.exhibit && q.exhibit.intfGui)) return false;
       if (secState.typeFilter === "combined" && !q.combinedSections) return false;
       if (secState.typeFilter === "ccnav7" && !q.ccnaV7Course) return false;
+      if (secState.typeFilter === "ipv6-cidr" && !q.ipv6CidrQuestion) return false;
       if (secState.sourceFilter === "custom" && !q.isCustom) return false;
       if (secState.sourceFilter === "core" && q.isCustom) return false;
       const st = secState.progress[q.id] || "unanswered";
@@ -4151,6 +4152,7 @@
       if (subset === "intf-gui" && !q.intfGuiQuestion && !(q.exhibit && q.exhibit.intfGui)) return false;
       if (subset === "combined" && !q.combinedSections) return false;
       if (subset === "ccnav7" && !q.ccnaV7Course) return false;
+      if (subset === "ipv6-cidr" && !q.ipv6CidrQuestion) return false;
       return true;
     });
   }

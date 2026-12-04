@@ -343,6 +343,21 @@ show interfaces gigabitethernet 0/1`
         ]
       },
       {
+        title: "IPv6 CIDR Quick Reference (/120 to /128 — First & Last Usable)",
+        headers: ["Prefix", "Host Bits", "Block Size (Hex)", "Example Subnet", "First Usable", "Last Usable", "Usable Hosts"],
+        rows: [
+          ["/120", "8 bits", "256 (0x100)", "2001:db8:1::/120", "::1", "::ff", "255 (No Broadcast)"],
+          ["/121", "7 bits", "128 (0x80)", "2001:db8:1::/121", "::1", "::7f", "127 (2nd: ::81–::ff)"],
+          ["/122", "6 bits", "64 (0x40)", "2001:db8:1::40/122", "::41", "::7f", "63"],
+          ["/123", "5 bits", "32 (0x20)", "2001:db8:1::20/123", "::21", "::3f", "31"],
+          ["/124", "4 bits", "16 (0x10)", "2001:db8:1::30/124", "::31", "::3f", "15 (1 Hex Nibble)"],
+          ["/125", "3 bits", "8 (0x8)", "2001:db8:1::8/125", "::9", "::f", "7"],
+          ["/126", "2 bits", "4 (0x4)", "2001:db8:1::4/126", "::5", "::7", "3 (All-1s Usable!)"],
+          ["/127", "1 bit", "2 (0x2)", "2001:db8:1::a/127", "::a", "::b", "2 (RFC 6164 P2P)"],
+          ["/128", "0 bits", "1 (0x1)", "2001:db8:1::10/128", "::10", "::10", "1 (Host / Loopback)"]
+        ]
+      },
+      {
         title: "RFC 1918 Private IPv4 & Special Ranges",
         headers: ["Range", "CIDR", "Purpose"],
         rows: [
@@ -375,6 +390,7 @@ show ipv6 route`
     examTips: [
       "IPv6 Compression Rules: 1) Omit leading zeros in each 16-bit hextet (0042 → 42). 2) Replace ONE contiguous run of all-zero hextets with '::' (NEVER use '::' twice in the same address!).",
       "Wildcard Mask Shortcut: Subtract every octet of the Subnet Mask from 255 (e.g., 255.255.255.224 → 0.0.0.31).",
+      "IPv6 /120–/128 Rule: IPv6 has NO broadcast address, so the all-1s address (e.g. ::ff, ::7f, ::3f, ::f, ::7) IS the last usable address! Only ::0 (Subnet-Router Anycast) is reserved on /120–/126, while /127 (RFC 6164 P2P) uses BOTH addresses and /128 is a single exact host/loopback.",
       "Forgetting 'ipv6 unicast-routing' on a router prevents it from forwarding IPv6 packets or sending IPv6 Router Advertisements!"
     ],
     externalLinks: [

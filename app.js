@@ -1124,11 +1124,13 @@
         svg += `<polygon points="${t2x},${t2y - 6} ${t2x - 5.5},${t2y + 4.5} ${t2x + 5.5},${t2y + 4.5}" fill="${col}" stroke="#ffffff" stroke-width="1.1"/>`;
       }
 
-      // Port Label Pill
+      // Port Label Pill (auto-sized so long interface / IP labels never clip)
       const mx = Math.round((p1.cx + p2.cx) / 2);
       const my = Math.round((p1.cy + p2.cy) / 2);
-      svg += `<rect x="${mx - 36}" y="${my - 10}" width="72" height="17" rx="4" fill="#ffffff" fill-opacity="0.92" stroke="#cbd5e1" stroke-width="1"/>`;
-      svg += `<text x="${mx}" y="${my + 2}" text-anchor="middle" fill="#0f172a" font-family="monospace" font-size="9.5" font-weight="700">${escapeHtml(lk.label)}</text>`;
+      const lblStr = String(lk.label || "");
+      const lw = Math.max(74, Math.round(lblStr.length * 6.9 + 18));
+      svg += `<rect x="${Math.round(mx - lw / 2)}" y="${my - 11}" width="${lw}" height="20" rx="5" fill="#ffffff" fill-opacity="0.96" stroke="#475569" stroke-width="1.2"/>`;
+      svg += `<text x="${mx}" y="${my + 2.8}" text-anchor="middle" fill="#0f172a" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">${escapeHtml(lblStr)}</text>`;
     });
 
     // Draw Authentic Cisco Packet Tracer Device Icons (with CLI badge for configurable devices)
@@ -1137,14 +1139,19 @@
       const isSelected = ls.selectedNodeId === nd.id || nd.label === ls.activeDevice;
       const isCfg = Boolean(ls.deviceSessions[nd.label]);
       svg += `<g class="pt-node${isSelected ? " selected" : ""}" data-nodeid="${nd.id}" transform="translate(${p.cx}, ${p.cy})">`;
-      svg += `<rect class="pt-node-halo" x="-48" y="-34" width="96" height="84" rx="10" />`;
+      svg += `<rect class="pt-node-halo" x="-52" y="-34" width="104" height="88" rx="10" />`;
       svg += getCiscoPtDeviceSvg(nd.type);
       if (isCfg) {
-        svg += `<rect x="14" y="-31" width="34" height="15" rx="4" fill="${solved ? "#16a34a" : "#0284c7"}" stroke="#ffffff" stroke-width="1"/>`;
-        svg += `<text x="31" y="-20.5" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="7.8" font-weight="800">${solved ? "✓ DONE" : "CLI"}</text>`;
+        svg += `<rect x="14" y="-31" width="38" height="16" rx="4" fill="${solved ? "#16a34a" : "#0284c7"}" stroke="#ffffff" stroke-width="1"/>`;
+        svg += `<text x="33" y="-20" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="8.2" font-weight="800">${solved ? "✓ DONE" : "CLI"}</text>`;
       }
-      svg += `<text x="0" y="32" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700">${escapeHtml(nd.label)}</text>`;
-      svg += `<text x="0" y="45" text-anchor="middle" fill="#475569" font-size="9.5" font-family="monospace" font-weight="600">${escapeHtml(nd.sub)}</text>`;
+      svg += `<text x="0" y="33" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="800">${escapeHtml(nd.label)}</text>`;
+      const subStr = String(nd.sub || "");
+      if (subStr) {
+        const sw = Math.max(60, Math.round(subStr.length * 6.4 + 14));
+        svg += `<rect x="${Math.round(-sw / 2)}" y="38" width="${sw}" height="16" rx="4" fill="#0f172a" fill-opacity="0.9" stroke="#38bdf8" stroke-width="0.9"/>`;
+        svg += `<text x="0" y="49.5" text-anchor="middle" fill="#e0f2fe" font-size="9.8" font-family="JetBrains Mono, monospace" font-weight="700">${escapeHtml(subStr)}</text>`;
+      }
       svg += `</g>`;
     });
 
@@ -1870,14 +1877,72 @@
     if (paren) {
       const main = paren[1].trim();
       const sub = paren[2].trim();
-      if (main.length <= 10) return { main, sub };
+      if (main.length <= 12) return { main, sub };
     }
     const colon = txt.match(/^([^:]+?):\s*(.+)$/);
-    if (colon && colon[1].trim().length <= 10) {
+    if (colon && colon[1].trim().length <= 12) {
       return { main: colon[1].trim(), sub: colon[2].trim() };
     }
-    if (txt.length <= 9) return { main: txt, sub: "" };
-    return { main: txt.slice(0, 8), sub: txt };
+    if (txt.length <= 11) return { main: txt, sub: "" };
+    return { main: txt.slice(0, 10), sub: txt };
+  }
+
+  function wrapTopoBoxLines(label) {
+    const txt = String(label || "").trim();
+    if (txt.length <= 18) return [txt];
+    const parenIdx = txt.indexOf(" (");
+    if (parenIdx >= 3 && parenIdx <= txt.length - 4) {
+      return [txt.slice(0, parenIdx).trim(), txt.slice(parenIdx + 1).trim()];
+    }
+    const colonIdx = txt.indexOf(": ");
+    if (colonIdx >= 2 && colonIdx <= txt.length - 4) {
+      return [txt.slice(0, colonIdx + 1).trim(), txt.slice(colonIdx + 2).trim()];
+    }
+    const mid = Math.floor(txt.length / 2);
+    let splitAt = -1;
+    let bestDist = 999;
+    for (let i = 0; i < txt.length; i++) {
+      if (txt[i] === " " && Math.abs(i - mid) < bestDist) {
+        bestDist = Math.abs(i - mid);
+        splitAt = i;
+      }
+    }
+    if (splitAt > 0) {
+      return [txt.slice(0, splitAt).trim(), txt.slice(splitAt + 1).trim()];
+    }
+    return [txt];
+  }
+
+  function extractNodeTableAnnotations(tableObj) {
+    const map = new Map();
+    if (!tableObj || !Array.isArray(tableObj.headers) || !Array.isArray(tableObj.rows)) return map;
+    const headers = tableObj.headers.map((h) => String(h || "").trim());
+    const h0 = (headers[0] || "").toLowerCase();
+    const isDeviceKeyed = /switch|router|device|host|node|bridge|appliance|ap\b|wlc/.test(h0);
+    if (!isDeviceKeyed) return map;
+
+    tableObj.rows.forEach((row) => {
+      if (!Array.isArray(row) || row.length < 2) return;
+      const key = String(row[0] || "").trim().toLowerCase();
+      if (!key) return;
+      const lines = [];
+      for (let c = 1; c < row.length; c++) {
+        const hdr = (headers[c] || "").toLowerCase();
+        const val = String(row[c] || "").trim();
+        if (!val) continue;
+        if (/mac/.test(hdr)) {
+          lines.push({ kind: "mac", text: `MAC: ${val}` });
+        } else if (/prio|priority/.test(hdr)) {
+          lines.push({ kind: "prio", text: `Prio: ${val}` });
+        } else if (/\bip\b|address|subnet|gateway/.test(hdr) && val.length <= 26) {
+          lines.push({ kind: "ip", text: val });
+        } else if (/stp|config|vlan/.test(hdr) && val.length <= 22) {
+          lines.push({ kind: "info", text: val });
+        }
+      }
+      if (lines.length) map.set(key, lines);
+    });
+    return map;
   }
 
   function topoBoxesOverlap(a, b, pad = 2) {
@@ -1889,11 +1954,11 @@
     );
   }
 
-  function renderExhibitTopologySvg(topo) {
+  function renderExhibitTopologySvg(topo, tableObj) {
     const rawNodes = topo.nodes || [];
     const links = topo.links || [];
-    const SX = 1.82;
-    const SY = 1.8;
+    const SX = 2.08;
+    const SY = 2.2;
 
     const nodes = rawNodes.map((n) => ({
       ...n,
@@ -1901,81 +1966,123 @@
       sy: Math.round((n.y || 0) * SY),
     }));
     const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+    const tableNotes = extractNodeTableAnnotations(tableObj);
 
-    // Track link directions per node so device detail badges avoid vertical cables
-    const linkDirs = new Map(nodes.map((n) => [n.id, { up: false, down: false }]));
+    // Track 4-way link directions per node so device detail cards avoid cables
+    const linkDirs = new Map(nodes.map((n) => [n.id, { up: false, down: false, left: false, right: false }]));
     links.forEach((lnk) => {
       const a = nodeMap.get(lnk.from);
       const b = nodeMap.get(lnk.to);
       if (!a || !b) return;
-      if (b.sy > a.sy + 18) {
-        linkDirs.get(a.id).down = true;
-        linkDirs.get(b.id).up = true;
-      } else if (a.sy > b.sy + 18) {
-        linkDirs.get(a.id).up = true;
-        linkDirs.get(b.id).down = true;
-      }
+      if (b.sy > a.sy + 20) { linkDirs.get(a.id).down = true; linkDirs.get(b.id).up = true; }
+      else if (a.sy > b.sy + 20) { linkDirs.get(a.id).up = true; linkDirs.get(b.id).down = true; }
+      if (b.sx > a.sx + 24) { linkDirs.get(a.id).right = true; linkDirs.get(b.id).left = true; }
+      else if (a.sx > b.sx + 24) { linkDirs.get(a.id).left = true; linkDirs.get(b.id).right = true; }
     });
 
     const nodeBoxes = [];
     const nodeSubPills = [];
 
     nodes.forEach((n) => {
-      let hw = 34;
-      let hh = 21;
-      if (n.type === "router") {
+      let hw = 40;
+      let hh = 23;
+      const detailLines = [];
+
+      if (n.type === "router" || n.type === "switch") {
         const sp = splitTopoDeviceLabel(n.label);
-        const iw = Math.max(62, Math.round(sp.main.length * 7.2 + 20));
-        hw = Math.round(iw / 2);
-        hh = 21;
+        const iw = Math.max(76, Math.round(sp.main.length * 9.2 + 28));
+        hw = Math.round(iw / 2) + (n.type === "switch" ? 6 : 0);
+        hh = n.type === "router" ? 23 : 21;
         n._iconW = iw;
         n._main = sp.main;
         n._sub = sp.sub;
-      } else if (n.type === "switch") {
-        const sp = splitTopoDeviceLabel(n.label);
-        const iw = Math.max(60, Math.round(sp.main.length * 7.2 + 22));
-        hw = Math.round(iw / 2) + 5;
-        hh = 19;
-        n._iconW = iw;
-        n._main = sp.main;
-        n._sub = sp.sub;
+
+        const tblMatch =
+          tableNotes.get(sp.main.toLowerCase()) ||
+          tableNotes.get(String(n.id || "").toLowerCase()) ||
+          tableNotes.get(String(n.label || "").toLowerCase());
+
+        if (sp.sub) {
+          const isNumericPrio = /^\d{4,5}$/.test(sp.sub);
+          detailLines.push({
+            kind: isNumericPrio ? "prio" : "sub",
+            text: isNumericPrio ? `Prio: ${sp.sub}` : sp.sub,
+          });
+        }
+        if (tblMatch) {
+          tblMatch.forEach((ln) => {
+            const alreadyShown = detailLines.some((d) =>
+              d.text.toLowerCase().includes(ln.text.replace(/^(Prio|MAC):\s*/i, "").toLowerCase())
+            );
+            if (!alreadyShown && detailLines.length < 2) {
+              detailLines.push(ln);
+            }
+          });
+        }
       } else {
-        const bw = Math.max(76, Math.round((n.label || "").length * 7.0 + 24));
+        const lines = wrapTopoBoxLines(n.label);
+        const maxLen = Math.max(...lines.map((l) => l.length), 6);
+        const bw = Math.max(88, Math.round(maxLen * 8.4 + 28));
         hw = Math.round(bw / 2);
-        hh = 17;
+        hh = lines.length > 1 ? 24 : 19;
         n._iconW = bw;
+        n._boxLines = lines;
         n._main = n.label || "";
         n._sub = "";
       }
+
       n._hw = hw;
       n._hh = hh;
       nodeBoxes.push({ x1: n.sx - hw, y1: n.sy - hh, x2: n.sx + hw, y2: n.sy + hh, id: n.id });
 
-      if (n._sub) {
+      if (detailLines.length > 0) {
         const dirs = linkDirs.get(n.id);
-        const placeAbove = dirs.down && !dirs.up;
-        const pw = Math.round(n._sub.length * 6.4 + 16);
-        const ph = 18;
-        const py = placeAbove ? n.sy - hh - 13 : n.sy + hh + 13;
-        const box = { x1: n.sx - pw / 2, y1: py - ph / 2, x2: n.sx + pw / 2, y2: py + ph / 2 };
-        nodeSubPills.push({ cx: n.sx, cy: py, w: pw, h: ph, text: n._sub, box });
+        const maxChars = Math.max(...detailLines.map((l) => l.text.length));
+        const pw = Math.round(maxChars * 7.5 + 20);
+        const ph = detailLines.length > 1 ? 36 : 22;
+
+        // Pick cleanest open side around the device (avoiding cables!)
+        let prefCx = n.sx;
+        let prefCy = n.sy + hh + Math.round(ph / 2) + 8;
+        if (dirs.down && !dirs.up) {
+          prefCy = n.sy - hh - Math.round(ph / 2) - 8;
+        } else if (dirs.up && dirs.down) {
+          if (!dirs.left && dirs.right) {
+            prefCx = n.sx - hw - Math.round(pw / 2) - 10;
+            prefCy = n.sy;
+          } else if (!dirs.right && dirs.left) {
+            prefCx = n.sx + hw + Math.round(pw / 2) + 10;
+            prefCy = n.sy;
+          }
+        }
+        const box = { x1: prefCx - pw / 2, y1: prefCy - ph / 2, x2: prefCx + pw / 2, y2: prefCy + ph / 2 };
+        nodeSubPills.push({ cx: prefCx, cy: prefCy, w: pw, h: ph, lines: detailLines, nodeRef: n, box });
       }
     });
 
     const placedBoxes = [...nodeBoxes];
     nodeSubPills.forEach((sp) => {
       let best = sp.box;
-      if (placedBoxes.some((b) => topoBoxesOverlap(best, b, 2))) {
-        const offsets = [
-          [0, 24], [0, -24], [0, 38], [0, -38], [0, -52], [0, 52],
-          [46, 0], [-46, 0], [46, 20], [-46, 20], [46, -20], [-46, -20],
+      if (placedBoxes.some((b) => topoBoxesOverlap(best, b, 3))) {
+        const n = sp.nodeRef;
+        const candCenters = [
+          [n.sx, n.sy + n._hh + sp.h / 2 + 8],
+          [n.sx, n.sy - n._hh - sp.h / 2 - 8],
+          [n.sx - n._hw - sp.w / 2 - 10, n.sy],
+          [n.sx + n._hw + sp.w / 2 + 10, n.sy],
+          [n.sx, n.sy + n._hh + sp.h / 2 + 24],
+          [n.sx, n.sy - n._hh - sp.h / 2 - 24],
+          [n.sx - n._hw - sp.w / 2 - 10, n.sy + 20],
+          [n.sx + n._hw + sp.w / 2 + 10, n.sy + 20],
+          [n.sx - n._hw - sp.w / 2 - 10, n.sy - 20],
+          [n.sx + n._hw + sp.w / 2 + 10, n.sy - 20],
         ];
-        for (const [ox, oy] of offsets) {
-          const cand = { x1: sp.box.x1 + ox, y1: sp.box.y1 + oy, x2: sp.box.x2 + ox, y2: sp.box.y2 + oy };
-          if (!placedBoxes.some((b) => topoBoxesOverlap(cand, b, 2))) {
+        for (const [cx, cy] of candCenters) {
+          const cand = { x1: cx - sp.w / 2, y1: cy - sp.h / 2, x2: cx + sp.w / 2, y2: cy + sp.h / 2 };
+          if (!placedBoxes.some((b) => topoBoxesOverlap(cand, b, 3))) {
             best = cand;
-            sp.cx += ox;
-            sp.cy += oy;
+            sp.cx = cx;
+            sp.cy = cy;
             break;
           }
         }
@@ -1984,7 +2091,7 @@
       placedBoxes.push(best);
     });
 
-    // Compute link geometry + place pill-backed link labels with 2D collision avoidance
+    // Compute link geometry + place large, crisp pill-backed link labels with 2D collision avoidance
     const lineGeoms = [];
     const linkLabels = [];
 
@@ -1993,9 +2100,9 @@
       const b = nodeMap.get(lnk.to);
       if (!a || !b) return;
       const rawOff = lnk.offset || 0;
-      const isVert = Math.abs(a.sx - b.sx) < 18;
-      const dxOff = isVert ? Math.round(rawOff * 2.1) : 0;
-      const dyOff = isVert ? 0 : Math.round(rawOff * 2.0);
+      const isVert = Math.abs(a.sx - b.sx) < 22;
+      const dxOff = isVert ? Math.round(rawOff * 2.4) : 0;
+      const dyOff = isVert ? 0 : Math.round(rawOff * 2.4);
       const x1 = a.sx + dxOff;
       const y1 = a.sy + dyOff;
       const x2 = b.sx + dxOff;
@@ -2019,20 +2126,22 @@
       const placePill = (text, cx, cy, kind, preferSide) => {
         const str = String(text || "").trim();
         if (!str) return;
-        const charW = kind === "mid" ? 6.6 : 6.3;
-        const pw = Math.round(str.length * charW + 14);
-        const ph = kind === "mid" ? 19 : 17;
+        const charW = kind === "mid" ? 7.6 : 7.3;
+        const pw = Math.round(str.length * charW + 16);
+        const ph = kind === "mid" ? 23 : 21;
 
         const cands = [[0, 0]];
         const s = preferSide || 1;
-        for (const dist of [13, 21, 30, 40, 52, 64]) {
+        for (const dist of [15, 25, 36, 48, 62, 76, 92]) {
           cands.push([nx * dist * s, ny * dist * s]);
           cands.push([nx * dist * -s, ny * dist * -s]);
         }
-        for (const shift of [18, -18, 34, -34, 52, -52]) {
+        for (const shift of [22, -22, 42, -42, 64, -64]) {
           cands.push([(dx / len) * shift, (dy / len) * shift]);
-          cands.push([(dx / len) * shift + nx * 16 * s, (dy / len) * shift + ny * 16 * s]);
-          cands.push([(dx / len) * shift + nx * 16 * -s, (dy / len) * shift + ny * 16 * -s]);
+          cands.push([(dx / len) * shift + nx * 20 * s, (dy / len) * shift + ny * 20 * s]);
+          cands.push([(dx / len) * shift + nx * 20 * -s, (dy / len) * shift + ny * 20 * -s]);
+          cands.push([(dx / len) * shift + nx * 36 * s, (dy / len) * shift + ny * 36 * s]);
+          cands.push([(dx / len) * shift + nx * 36 * -s, (dy / len) * shift + ny * 36 * -s]);
         }
 
         let chosen = null;
@@ -2041,7 +2150,7 @@
           const px = cx + ox;
           const py = cy + oy;
           const box = { x1: px - pw / 2, y1: py - ph / 2, x2: px + pw / 2, y2: py + ph / 2 };
-          const hits = placedBoxes.filter((b) => topoBoxesOverlap(box, b, 2)).length;
+          const hits = placedBoxes.filter((b) => topoBoxesOverlap(box, b, 3)).length;
           if (hits === 0) {
             chosen = { cx: px, cy: py, w: pw, h: ph, text: str, kind, box };
             break;
@@ -2065,15 +2174,15 @@
         placePill(centerLabel, mx, my, "mid", sideDir);
       }
       if (lnk.leftLabel) {
-        const t = Math.min(0.32, Math.max(0.18, (a._hw + 30) / len));
-        const lx = x1 + dx * t + (isVert ? nx * 38 : nx * (hasEnds && centerLabel ? 16 * sideDir : 14 * sideDir));
-        const ly = y1 + dy * t + (isVert ? 0 : ny * (hasEnds && centerLabel ? 16 * sideDir : 14 * sideDir));
+        const t = Math.min(0.32, Math.max(0.18, (a._hw + 36) / len));
+        const lx = x1 + dx * t + (isVert ? nx * 46 : nx * (hasEnds && centerLabel ? 19 * sideDir : 16 * sideDir));
+        const ly = y1 + dy * t + (isVert ? 0 : ny * (hasEnds && centerLabel ? 19 * sideDir : 16 * sideDir));
         placePill(lnk.leftLabel, lx, ly, "end", sideDir);
       }
       if (lnk.rightLabel) {
-        const t = Math.max(0.68, Math.min(0.82, 1 - (b._hw + 30) / len));
-        const rx = x1 + dx * t + (isVert ? nx * 38 : nx * (hasEnds && centerLabel ? 16 * sideDir : 14 * sideDir));
-        const ry = y1 + dy * t + (isVert ? 0 : ny * (hasEnds && centerLabel ? 16 * sideDir : 14 * sideDir));
+        const t = Math.max(0.68, Math.min(0.82, 1 - (b._hw + 36) / len));
+        const rx = x1 + dx * t + (isVert ? nx * 46 : nx * (hasEnds && centerLabel ? 19 * sideDir : 16 * sideDir));
+        const ry = y1 + dy * t + (isVert ? 0 : ny * (hasEnds && centerLabel ? 19 * sideDir : 16 * sideDir));
         placePill(lnk.rightLabel, rx, ry, "end", sideDir);
       }
     });
@@ -2092,33 +2201,33 @@
     placedBoxes.forEach((b) => expandBounds(b.x1, b.y1, b.x2, b.y2));
     lineGeoms.forEach((lg) => expandBounds(Math.min(lg.x1, lg.x2), Math.min(lg.y1, lg.y2), Math.max(lg.x1, lg.x2), Math.max(lg.y1, lg.y2)));
     if (!isFinite(minX)) {
-      minX = 0; minY = 0; maxX = 560; maxY = 180;
+      minX = 0; minY = 0; maxX = 620; maxY = 200;
     }
-    const padX = 28;
-    const padY = 22;
+    const padX = 32;
+    const padY = 26;
     const vx = Math.floor(minX - padX);
     const vy = Math.floor(minY - padY);
-    const vw = Math.max(460, Math.ceil(maxX - minX + padX * 2));
-    const vh = Math.max(140, Math.ceil(maxY - minY + padY * 2));
+    const vw = Math.max(520, Math.ceil(maxX - minX + padX * 2));
+    const vh = Math.max(165, Math.ceil(maxY - minY + padY * 2));
 
     const svgParts = [];
 
     // Layer 1: Link Lines
     lineGeoms.forEach((lg) => {
-      svgParts.push(`<line x1="${lg.x1}" y1="${lg.y1}" x2="${lg.x2}" y2="${lg.y2}" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" />`);
+      svgParts.push(`<line x1="${lg.x1}" y1="${lg.y1}" x2="${lg.x2}" y2="${lg.y2}" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" />`);
     });
 
-    // Layer 2: Device Icons + Complete Node Detail Badges
+    // Layer 2: Crisp Device Icons
     nodes.forEach((n) => {
       if (n.type === "router") {
         const rx = Math.round(n._iconW / 2);
         svgParts.push(`
           <g transform="translate(${n.sx}, ${n.sy})">
-            <ellipse cx="0" cy="9" rx="${rx}" ry="11" fill="#0f172a" stroke="#049fd9" stroke-width="1.7"/>
-            <rect x="${-rx}" y="-9" width="${n._iconW}" height="18" fill="#0f172a"/>
-            <ellipse cx="0" cy="-9" rx="${rx}" ry="11" fill="#1e293b" stroke="#38bdf8" stroke-width="1.7"/>
-            <path d="M-12 -12 L12 -6 M12 -12 L-12 -6" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round"/>
-            <text x="0" y="13" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(n._main)}</text>
+            <ellipse cx="0" cy="10" rx="${rx}" ry="12" fill="#0f172a" stroke="#049fd9" stroke-width="1.9"/>
+            <rect x="${-rx}" y="-10" width="${n._iconW}" height="20" fill="#0f172a"/>
+            <ellipse cx="0" cy="-10" rx="${rx}" ry="12" fill="#1e293b" stroke="#38bdf8" stroke-width="1.9"/>
+            <path d="M-13 -13 L13 -7 M13 -13 L-13 -7" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round"/>
+            <text x="0" y="14.5" font-size="13.5" font-weight="800" fill="#ffffff" text-anchor="middle">${escapeHtml(n._main)}</text>
           </g>
         `);
       } else if (n.type === "switch") {
@@ -2127,67 +2236,73 @@
         const right = left + sw;
         svgParts.push(`
           <g transform="translate(${n.sx}, ${n.sy})">
-            <polygon points="${left},-12 ${right},-12 ${right + 10},-2 ${left + 10},-2" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
-            <rect x="${left}" y="-2" width="${sw}" height="19" fill="#0f172a" stroke="#049fd9" stroke-width="1.5"/>
-            <polygon points="${right},-12 ${right + 10},-2 ${right + 10},17 ${right},7" fill="#0c1527" stroke="#049fd9" stroke-width="1.2"/>
-            <path d="M-13 -8 L11 -8 M-7 -5 L17 -5" stroke="#e0f2fe" stroke-width="1.5" stroke-linecap="round"/>
-            <text x="0" y="12" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(n._main)}</text>
-          </g>
-        `);
-      } else if (n.type === "firewall") {
-        const bw = n._iconW;
-        svgParts.push(`
-          <g transform="translate(${n.sx}, ${n.sy})">
-            <rect x="${-bw / 2}" y="-16" width="${bw}" height="32" rx="6" fill="#450a0a" stroke="#f87171" stroke-width="1.7"/>
-            <line x1="${-bw / 2 + 4}" y1="-5" x2="${bw / 2 - 4}" y2="-5" stroke="rgba(248,113,113,0.35)" stroke-width="1"/>
-            <line x1="${-bw / 2 + 4}" y1="6" x2="${bw / 2 - 4}" y2="6" stroke="rgba(248,113,113,0.35)" stroke-width="1"/>
-            <text x="0" y="4" font-size="11" font-weight="700" fill="#fef2f2" text-anchor="middle">${escapeHtml(n._main)}</text>
-          </g>
-        `);
-      } else if (n.type === "cloud") {
-        const bw = n._iconW;
-        svgParts.push(`
-          <g transform="translate(${n.sx}, ${n.sy})">
-            <rect x="${-bw / 2}" y="-16" width="${bw}" height="32" rx="16" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.7"/>
-            <text x="0" y="4" font-size="11" font-weight="700" fill="#f0f9ff" text-anchor="middle">${escapeHtml(n._main)}</text>
+            <polygon points="${left},-13 ${right},-13 ${right + 11},-2 ${left + 11},-2" fill="#1e293b" stroke="#38bdf8" stroke-width="1.7"/>
+            <rect x="${left}" y="-2" width="${sw}" height="22" fill="#0f172a" stroke="#049fd9" stroke-width="1.7"/>
+            <polygon points="${right},-13 ${right + 11},-2 ${right + 11},20 ${right},9" fill="#0c1527" stroke="#049fd9" stroke-width="1.4"/>
+            <path d="M-15 -9 L12 -9 M-8 -5.5 L19 -5.5" stroke="#e0f2fe" stroke-width="1.7" stroke-linecap="round"/>
+            <text x="0" y="13.5" font-size="13.5" font-weight="800" fill="#ffffff" text-anchor="middle">${escapeHtml(n._main)}</text>
           </g>
         `);
       } else {
         const bw = n._iconW;
+        const bh = n._hh * 2;
+        const lines = n._boxLines || [n._main];
+        const isFw = n.type === "firewall";
+        const isCloud = n.type === "cloud";
+        const fill = isFw ? "#450a0a" : isCloud ? "#0c4a6e" : "#0f172a";
+        const stroke = isFw ? "#f87171" : "#38bdf8";
+        const rx = isCloud ? 18 : 8;
+        const textHtml =
+          lines.length > 1
+            ? `<text x="0" y="-4" font-size="12.2" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(lines[0])}</text>
+               <text x="0" y="13" font-size="11.8" font-family="JetBrains Mono, monospace" font-weight="700" fill="#7dd3fc" text-anchor="middle">${escapeHtml(lines[1])}</text>`
+            : `<text x="0" y="4.5" font-size="12.5" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(lines[0])}</text>`;
         svgParts.push(`
           <g transform="translate(${n.sx}, ${n.sy})">
-            <rect x="${-bw / 2}" y="-16" width="${bw}" height="32" rx="7" fill="#1e293b" stroke="#38bdf8" stroke-width="1.6"/>
-            <text x="0" y="4" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">${escapeHtml(n._main)}</text>
+            <rect x="${-bw / 2}" y="${-n._hh}" width="${bw}" height="${bh}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+            ${textHtml}
           </g>
         `);
       }
     });
 
-    // Complete Node Subtitle Badges (for long router/switch labels)
+    // Layer 2.5: High-Contrast Device Info Cards (Priority, MAC Address, IP/Role)
     nodeSubPills.forEach((sp) => {
+      const rx = Math.round(sp.cx - sp.w / 2);
+      const ry = Math.round(sp.cy - sp.h / 2);
+      const lineHtml =
+        sp.lines.length > 1
+          ? sp.lines
+            .map((ln, idx) => {
+              const ly = Math.round(ry + 14 + idx * 15.5);
+              const fillCol = ln.kind === "mac" ? "#fde047" : ln.kind === "ip" ? "#67e8f9" : "#e0f2fe";
+              return `<text x="${Math.round(sp.cx)}" y="${ly}" font-size="11.5" font-family="JetBrains Mono, monospace" font-weight="700" fill="${fillCol}" text-anchor="middle">${escapeHtml(ln.text)}</text>`;
+            })
+            .join("")
+          : `<text x="${Math.round(sp.cx)}" y="${Math.round(sp.cy + 4.2)}" font-size="11.6" font-family="JetBrains Mono, monospace" font-weight="700" fill="${sp.lines[0].kind === "mac" ? "#fde047" : "#e0f2fe"}" text-anchor="middle">${escapeHtml(sp.lines[0].text)}</text>`;
       svgParts.push(`
         <g>
-          <rect x="${Math.round(sp.cx - sp.w / 2)}" y="${Math.round(sp.cy - sp.h / 2)}" width="${sp.w}" height="${sp.h}" rx="5" fill="#0f172a" stroke="#38bdf8" stroke-width="1.1"/>
-          <text x="${Math.round(sp.cx)}" y="${Math.round(sp.cy + 3.8)}" font-size="10.2" font-family="JetBrains Mono, monospace" font-weight="700" fill="#e0f2fe" text-anchor="middle">${escapeHtml(sp.text)}</text>
+          <rect x="${rx}" y="${ry}" width="${sp.w}" height="${sp.h}" rx="6" fill="#0b1324" stroke="#38bdf8" stroke-width="1.4"/>
+          ${lineHtml}
         </g>
       `);
     });
 
-    // Layer 3: Pill-Backed Link Labels (Zero Overlap, Always Crisp & Complete!)
+    // Layer 3: Large, High-Contrast Pill-Backed Link Labels (IPs, Subnets, Interfaces)
     linkLabels.forEach((lb) => {
       const isMid = lb.kind === "mid";
-      const fill = isMid ? "#f0f9ff" : "#ffffff";
-      const stroke = isMid ? "#0284c7" : "#94a3b8";
-      const textFill = isMid ? "#0369a1" : "#0f172a";
+      const fill = isMid ? "#e0f2fe" : "#ffffff";
+      const stroke = isMid ? "#0284c7" : "#334155";
+      const textFill = isMid ? "#0c4a6e" : "#0f172a";
       svgParts.push(`
         <g>
-          <rect x="${Math.round(lb.cx - lb.w / 2)}" y="${Math.round(lb.cy - lb.h / 2)}" width="${lb.w}" height="${lb.h}" rx="4.5" fill="${fill}" stroke="${stroke}" stroke-width="1"/>
-          <text x="${Math.round(lb.cx)}" y="${Math.round(lb.cy + 3.6)}" font-size="${isMid ? "10.6" : "10.2"}" font-family="JetBrains Mono, monospace" font-weight="700" fill="${textFill}" text-anchor="middle">${escapeHtml(lb.text)}</text>
+          <rect x="${Math.round(lb.cx - lb.w / 2)}" y="${Math.round(lb.cy - lb.h / 2)}" width="${lb.w}" height="${lb.h}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="1.35"/>
+          <text x="${Math.round(lb.cx)}" y="${Math.round(lb.cy + 4.3)}" font-size="${isMid ? "12" : "11.5"}" font-family="JetBrains Mono, monospace" font-weight="800" fill="${textFill}" text-anchor="middle">${escapeHtml(lb.text)}</text>
         </g>
       `);
     });
 
-    return `<div class="exhibit-topo-wrap"><svg class="exhibit-topo-svg" viewBox="${vx} ${vy} ${vw} ${vh}" role="img" aria-label="Network topology diagram">${svgParts.join("")}</svg></div>`;
+    return `<div class="exhibit-topo-wrap"><button type="button" class="exhibit-zoom-btn" title="Open full-screen zoomed diagram">🔍 Zoom Diagram</button><svg class="exhibit-topo-svg" viewBox="${vx} ${vy} ${vw} ${vh}" role="img" aria-label="Network topology diagram">${svgParts.join("")}</svg></div>`;
   }
 
   function renderExhibitWlcGui(gui) {
@@ -2204,11 +2319,11 @@
     const subtabsHtml =
       Array.isArray(gui.subtabs) && gui.subtabs.length
         ? `<div class="ewlc-subtabs">${gui.subtabs
-            .map(
-              (st) =>
-                `<span class="ewlc-subtab${st === gui.activeSubtab ? " active" : ""}">${escapeHtml(st)}</span>`
-            )
-            .join("")}</div>`
+          .map(
+            (st) =>
+              `<span class="ewlc-subtab${st === gui.activeSubtab ? " active" : ""}">${escapeHtml(st)}</span>`
+          )
+          .join("")}</div>`
         : "";
 
     let bodyHtml = "";
@@ -2316,10 +2431,10 @@
       parts.push(renderExhibitIntfGui(exhibit.intfGui || exhibit));
     }
     const topoObj = exhibit.topology || (exhibit.type === "topology" && Array.isArray(exhibit.nodes) ? exhibit : null);
-    if (topoObj) {
-      parts.push(renderExhibitTopologySvg(topoObj));
-    }
     const tableObj = exhibit.table || (exhibit.type === "table" && Array.isArray(exhibit.headers) ? exhibit : null);
+    if (topoObj) {
+      parts.push(renderExhibitTopologySvg(topoObj, tableObj));
+    }
     if (tableObj && Array.isArray(tableObj.headers) && Array.isArray(tableObj.rows)) {
       const ths = tableObj.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
       const trs = tableObj.rows
@@ -4666,7 +4781,7 @@
     if (req) {
       try {
         const p = req.call(docEl);
-        if (p && typeof p.catch === "function") p.catch(() => {});
+        if (p && typeof p.catch === "function") p.catch(() => { });
       } catch {
         // ignore fullscreen errors
       }
@@ -4678,7 +4793,7 @@
     if (exitFn && (document.fullscreenElement || document.webkitFullscreenElement)) {
       try {
         const p = exitFn.call(document);
-        if (p && typeof p.catch === "function") p.catch(() => {});
+        if (p && typeof p.catch === "function") p.catch(() => { });
       } catch {
         // ignore fullscreen exit errors
       }
@@ -5108,11 +5223,10 @@
             <p class="study-hero-overview">${escapeHtml(topic.overview)}</p>
             <div class="study-tag-row" style="margin-top:12px;">${tagsHtml}</div>
           </div>
-          ${
-            canPracticeDomain
-              ? `<button type="button" class="btn btn-primary study-practice-domain-btn">Practice ${escapeHtml(topic.sectionCode)} Questions &rarr;</button>`
-              : ""
-          }
+          ${canPracticeDomain
+        ? `<button type="button" class="btn btn-primary study-practice-domain-btn">Practice ${escapeHtml(topic.sectionCode)} Questions &rarr;</button>`
+        : ""
+      }
         </div>
       </div>
     `;
@@ -5266,7 +5380,7 @@
                 btn.textContent = "Copy Commands";
               }, 1400);
             })
-            .catch(() => {});
+            .catch(() => { });
         }
         showToast("Copied Cisco IOS commands to clipboard.");
       });
@@ -5370,22 +5484,22 @@
     const corp = wlcState.wlans.find((w) => /corp/i.test(w.ssid) || /corp/i.test(w.profile));
     const m1 = Boolean(
       corp &&
-        corp.enabled &&
-        corp.iface === "vlan30-corp" &&
-        (corp.l2Security === "WPA2" || corp.l2Security === "WPA3" || corp.l2Security === "WPA+WPA2") &&
-        corp.aes &&
-        corp.keyMgmt === "802.1X" &&
-        corp.radiusServer &&
-        corp.radiusServer !== "None"
+      corp.enabled &&
+      corp.iface === "vlan30-corp" &&
+      (corp.l2Security === "WPA2" || corp.l2Security === "WPA3" || corp.l2Security === "WPA+WPA2") &&
+      corp.aes &&
+      corp.keyMgmt === "802.1X" &&
+      corp.radiusServer &&
+      corp.radiusServer !== "None"
     );
 
     const voice = wlcState.wlans.find((w) => /voice/i.test(w.ssid) || /voice/i.test(w.profile));
     const m2 = Boolean(
       voice &&
-        voice.enabled &&
-        voice.iface === "vlan50-voice" &&
-        voice.qos.startsWith("Platinum") &&
-        (voice.l2Security === "WPA2" || voice.l2Security === "WPA3" || voice.l2Security === "WPA+WPA2")
+      voice.enabled &&
+      voice.iface === "vlan50-voice" &&
+      voice.qos.startsWith("Platinum") &&
+      (voice.l2Security === "WPA2" || voice.l2Security === "WPA3" || voice.l2Security === "WPA+WPA2")
     );
 
     const branchAp = wlcState.aps.find((a) => a.name === "AP-BRANCH-01");
@@ -5457,11 +5571,11 @@
         (grp) => `
         <div class="wlc-side-group">${escapeHtml(grp.group)}</div>
         ${grp.items
-          .map(
-            (it) =>
-              `<button type="button" class="wlc-side-link active" data-wlc-nav="${it.id}">${escapeHtml(it.label)}</button>`
-          )
-          .join("")}`
+            .map(
+              (it) =>
+                `<button type="button" class="wlc-side-link active" data-wlc-nav="${it.id}">${escapeHtml(it.label)}</button>`
+            )
+            .join("")}`
       )
       .join("");
 
@@ -5543,8 +5657,8 @@
                 <label>Radio Policy</label>
                 <select class="wlc-select" data-wlc-field="radioPolicy">
                   ${["All", "802.11a only (5 GHz)", "802.11g/n only (2.4 GHz)"]
-                    .map((rp) => `<option value="${rp}"${d.radioPolicy === rp ? " selected" : ""}>${rp}</option>`)
-                    .join("")}
+              .map((rp) => `<option value="${rp}"${d.radioPolicy === rp ? " selected" : ""}>${rp}</option>`)
+              .join("")}
                 </select>
               </div>
               <label class="wlc-check-row">
@@ -5564,16 +5678,16 @@
                 <label>Layer 2 Security Policy</label>
                 <select class="wlc-select" data-wlc-field="l2Security">
                   ${["None", "WPA+WPA2", "WPA2", "WPA3"]
-                    .map((sec) => `<option value="${sec}"${d.l2Security === sec ? " selected" : ""}>${sec}</option>`)
-                    .join("")}
+              .map((sec) => `<option value="${sec}"${d.l2Security === sec ? " selected" : ""}>${sec}</option>`)
+              .join("")}
                 </select>
               </div>
               <div class="wlc-field">
                 <label>Authentication Key Management (AKM)</label>
                 <select class="wlc-select" data-wlc-field="keyMgmt">
                   ${["802.1X", "PSK", "SAE (WPA3-Personal)", "None"]
-                    .map((km) => `<option value="${km}"${d.keyMgmt === km ? " selected" : ""}>${km}</option>`)
-                    .join("")}
+              .map((km) => `<option value="${km}"${d.keyMgmt === km ? " selected" : ""}>${km}</option>`)
+              .join("")}
                 </select>
               </div>
               <label class="wlc-check-row">
@@ -5592,8 +5706,8 @@
                 <label>Layer 3 Security (Guest Web Auth)</label>
                 <select class="wlc-select" data-wlc-field="l3Security">
                   ${["None", "Web Policy (Captive Portal)"]
-                    .map((l3) => `<option value="${l3}"${d.l3Security === l3 ? " selected" : ""}>${l3}</option>`)
-                    .join("")}
+              .map((l3) => `<option value="${l3}"${d.l3Security === l3 ? " selected" : ""}>${l3}</option>`)
+              .join("")}
                 </select>
               </div>
             </div>
@@ -5605,16 +5719,16 @@
                 <label>Quality of Service (QoS) Profile</label>
                 <select class="wlc-select" data-wlc-field="qos">
                   ${["Platinum (Voice)", "Gold (Video)", "Silver (Best Effort)", "Bronze (Background)"]
-                    .map((qp) => `<option value="${qp}"${d.qos === qp ? " selected" : ""}>${qp}</option>`)
-                    .join("")}
+              .map((qp) => `<option value="${qp}"${d.qos === qp ? " selected" : ""}>${qp}</option>`)
+              .join("")}
                 </select>
               </div>
               <div class="wlc-field">
                 <label>WMM (Wi-Fi Multimedia) Policy</label>
                 <select class="wlc-select" data-wlc-field="wmm">
                   ${["Required", "Allowed", "Disabled"]
-                    .map((wm) => `<option value="${wm}"${d.wmm === wm ? " selected" : ""}>${wm}</option>`)
-                    .join("")}
+              .map((wm) => `<option value="${wm}"${d.wmm === wm ? " selected" : ""}>${wm}</option>`)
+              .join("")}
                 </select>
               </div>
             </div>
@@ -5645,16 +5759,16 @@
           </div>
           <div class="wlc-subtabs">
             ${[
-              ["general", "General"],
-              ["security", "Security (L2 / L3 / AAA)"],
-              ["qos", "QoS"],
-              ["advanced", "Advanced (FlexConnect)"],
-            ]
-              .map(
-                ([k, lbl]) =>
-                  `<button type="button" class="wlc-subtab${wlcState.wlanSubTab === k ? " active" : ""}" data-wlc-subtab="${k}">${lbl}</button>`
-              )
-              .join("")}
+            ["general", "General"],
+            ["security", "Security (L2 / L3 / AAA)"],
+            ["qos", "QoS"],
+            ["advanced", "Advanced (FlexConnect)"],
+          ]
+            .map(
+              ([k, lbl]) =>
+                `<button type="button" class="wlc-subtab${wlcState.wlanSubTab === k ? " active" : ""}" data-wlc-subtab="${k}">${lbl}</button>`
+            )
+            .join("")}
           </div>
           ${subBody}
         `;
@@ -5714,9 +5828,8 @@
             <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="toggle-new-if">${wlcState.addingInterface ? "Cancel" : "+ New Dynamic Interface"}</button>
           </div>
         </div>
-        ${
-          wlcState.addingInterface
-            ? `
+        ${wlcState.addingInterface
+          ? `
           <div class="wlc-form-grid" style="padding:12px;border-radius:9px;background:rgba(15,23,42,0.8);border:1px solid rgba(56,189,248,0.3);">
             <div class="wlc-field"><label>Interface Name</label><input type="text" class="wlc-input wlc-newif-name" placeholder="e.g. vlan60-iot" /></div>
             <div class="wlc-field"><label>VLAN Identifier (1–4094)</label><input type="text" class="wlc-input wlc-newif-vlan" placeholder="e.g. 60" /></div>
@@ -5727,7 +5840,7 @@
               <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="save-new-if">Apply Dynamic Interface</button>
             </div>
           </div>`
-            : ""
+          : ""
         }
         <table class="ref-table">
           <thead><tr><th>Interface Name</th><th>VLAN ID</th><th>IP Address</th><th>Gateway</th><th>DHCP Server</th><th>Type</th></tr></thead>
@@ -5755,24 +5868,24 @@
                 <label>AP Mode (CCNA Exam Key Setting!)</label>
                 <select class="wlc-select wlc-ap-mode">
                   ${["Local", "FlexConnect", "Monitor", "Rogue Detector", "Sniffer", "SE-Connect", "Bridge"]
-                    .map((m) => `<option value="${m}"${ap.mode === m ? " selected" : ""}>${m}</option>`)
-                    .join("")}
+              .map((m) => `<option value="${m}"${ap.mode === m ? " selected" : ""}>${m}</option>`)
+              .join("")}
                 </select>
               </div>
               <div class="wlc-field">
                 <label>2.4 GHz Radio Channel (Non-overlapping: 1, 6, 11)</label>
                 <select class="wlc-select wlc-ap-ch24">
                   ${["1", "3", "6", "9", "11"]
-                    .map((ch) => `<option value="${ch}"${String(ap.ch24) === ch ? " selected" : ""}>Channel ${ch}${["1", "6", "11"].includes(ch) ? " (Non-overlapping ✓)" : " (Overlapping ⚠)"}</option>`)
-                    .join("")}
+              .map((ch) => `<option value="${ch}"${String(ap.ch24) === ch ? " selected" : ""}>Channel ${ch}${["1", "6", "11"].includes(ch) ? " (Non-overlapping ✓)" : " (Overlapping ⚠)"}</option>`)
+              .join("")}
                 </select>
               </div>
               <div class="wlc-field">
                 <label>5 GHz Radio Channel</label>
                 <select class="wlc-select wlc-ap-ch5">
                   ${["36", "40", "44", "48", "149", "153"]
-                    .map((ch) => `<option value="${ch}"${String(ap.ch5) === ch ? " selected" : ""}>Channel ${ch}</option>`)
-                    .join("")}
+              .map((ch) => `<option value="${ch}"${String(ap.ch5) === ch ? " selected" : ""}>Channel ${ch}</option>`)
+              .join("")}
                 </select>
               </div>
             </div>
@@ -5824,9 +5937,8 @@
             <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="toggle-new-rad">${wlcState.addingRadius ? "Cancel" : "+ New RADIUS Server"}</button>
           </div>
         </div>
-        ${
-          wlcState.addingRadius
-            ? `
+        ${wlcState.addingRadius
+          ? `
           <div class="wlc-form-grid" style="padding:12px;border-radius:9px;background:rgba(15,23,42,0.8);border:1px solid rgba(56,189,248,0.3);">
             <div class="wlc-field"><label>Server IP Address</label><input type="text" class="wlc-input wlc-rad-ip" placeholder="e.g. 10.99.0.51" /></div>
             <div class="wlc-field"><label>UDP Port (Default 1812)</label><input type="text" class="wlc-input wlc-rad-port" value="1812" /></div>
@@ -5836,7 +5948,7 @@
               <button type="button" class="wlc-btn wlc-btn-primary" data-wlc-action="save-new-rad">Apply RADIUS Server</button>
             </div>
           </div>`
-            : ""
+          : ""
         }
         <table class="ref-table">
           <thead><tr><th>Index</th><th>Server IP</th><th>Auth Port</th><th>Description</th><th>Status</th></tr></thead>
@@ -5875,17 +5987,17 @@
           </div>
           <div class="wlc-nav-tabs">
             ${[
-              ["monitor", "Monitor"],
-              ["wlans", "WLANs"],
-              ["controller", "Controller"],
-              ["wireless", "Wireless"],
-              ["security", "Security"],
-            ]
-              .map(
-                ([k, lbl]) =>
-                  `<button type="button" class="wlc-nav-tab${wlcState.activeTab === k ? " active" : ""}" data-wlc-tab="${k}">${lbl}</button>`
-              )
-              .join("")}
+        ["monitor", "Monitor"],
+        ["wlans", "WLANs"],
+        ["controller", "Controller"],
+        ["wireless", "Wireless"],
+        ["security", "Security"],
+      ]
+        .map(
+          ([k, lbl]) =>
+            `<button type="button" class="wlc-nav-tab${wlcState.activeTab === k ? " active" : ""}" data-wlc-tab="${k}">${lbl}</button>`
+        )
+        .join("")}
           </div>
         </div>
 
@@ -6107,6 +6219,45 @@
     studyState.activeTopicId = null;
     renderStudyMaterialsHub(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  // Global 1-Click Full-Screen Topology Diagram Zoom Lightbox
+  document.addEventListener("click", (e) => {
+    const zoomBtn = e.target.closest(".exhibit-zoom-btn");
+    if (!zoomBtn) return;
+    const wrap = zoomBtn.closest(".exhibit-topo-wrap");
+    const svg = wrap ? wrap.querySelector("svg.exhibit-topo-svg") : null;
+    if (!svg) return;
+    const exhibitEl = zoomBtn.closest(".question-exhibit");
+    const titleEl = exhibitEl ? exhibitEl.querySelector(".exhibit-header span") : null;
+    const titleText = titleEl ? titleEl.textContent : "Network Topology Diagram";
+
+    document.querySelectorAll(".topo-lightbox-backdrop").forEach((el) => el.remove());
+    const backdrop = document.createElement("div");
+    backdrop.className = "topo-lightbox-backdrop";
+    backdrop.setAttribute("role", "dialog");
+    backdrop.setAttribute("aria-modal", "true");
+    backdrop.innerHTML = `
+      <div class="topo-lightbox-card">
+        <div class="topo-lightbox-head">
+          <span>${escapeHtml(titleText)}</span>
+          <button type="button" class="topo-lightbox-close">✕ Close (Esc)</button>
+        </div>
+        <div class="topo-lightbox-body">${svg.outerHTML}</div>
+      </div>
+    `;
+    const closeBox = () => {
+      backdrop.remove();
+      document.removeEventListener("keydown", onEsc);
+    };
+    const onEsc = (ev) => {
+      if (ev.key === "Escape") closeBox();
+    };
+    backdrop.addEventListener("click", (ev) => {
+      if (ev.target === backdrop || ev.target.closest(".topo-lightbox-close")) closeBox();
+    });
+    document.addEventListener("keydown", onEsc);
+    document.body.appendChild(backdrop);
   });
 
   // Boot Exam -> Part 1: Lab 1 of 6 (Cisco Packet Tracer)

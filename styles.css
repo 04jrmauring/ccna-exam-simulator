@@ -1370,10 +1370,11 @@ button.lab-inst-tag:hover {
 }
 
 .exhibit-topo-wrap {
+  position: relative;
   background: linear-gradient(180deg, #eef4fa 0%, #e2ecf6 100%);
   border-radius: 9px;
-  border: 1px solid rgba(148, 163, 184, 0.26);
-  padding: 12px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  padding: 18px 16px 14px;
   display: flex;
   justify-content: center;
   overflow-x: auto;
@@ -1381,7 +1382,93 @@ button.lab-inst-tag:hover {
 
 .exhibit-topo-svg {
   width: 100%;
-  max-width: 780px;
+  max-width: 100%;
+  min-width: 480px;
+  height: auto;
+  display: block;
+}
+
+.exhibit-zoom-btn {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 2;
+  background: rgba(15, 23, 42, 0.9);
+  color: #e0f2fe;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.exhibit-zoom-btn:hover {
+  background: #0284c7;
+  border-color: #7dd3fc;
+  color: #ffffff;
+}
+
+.topo-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(2, 6, 23, 0.9);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.topo-lightbox-card {
+  width: min(1240px, 96vw);
+  max-height: 92vh;
+  background: #0f172a;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  border-radius: 12px;
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+}
+
+.topo-lightbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #e0f2fe;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.topo-lightbox-close {
+  background: rgba(30, 41, 59, 0.9);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 6px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.topo-lightbox-close:hover {
+  background: #dc2626;
+  border-color: #f87171;
+}
+
+.topo-lightbox-body {
+  background: linear-gradient(180deg, #f1f6fc 0%, #e2ecf6 100%);
+  border-radius: 9px;
+  padding: 16px;
+  overflow: auto;
+}
+
+.topo-lightbox-body svg {
+  width: 100%;
   height: auto;
   display: block;
 }

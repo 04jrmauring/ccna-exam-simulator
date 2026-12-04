@@ -740,8 +740,8 @@
               "domain-lookup": { desc: "Disable DNS lookup on typos", cr: true },
               "domain-name": { desc: "Remove default domain name", cr: true },
               http: { desc: "Disable HTTP/HTTPS server", sub: { "secure-server": { desc: "Disable HTTPS server", cr: true }, server: { desc: "Disable HTTP server", cr: true } } },
-              nat: { desc: "Remove NAT rule", cr: true },
-              route: { desc: "Remove static route", sub: { "<prefix>": { desc: "Prefix", cr: true } } },
+              nat: { desc: "Remove NAT rule", sub: { inside: { desc: "Remove inside NAT rule", cr: true } }, cr: true },
+              route: { desc: "Remove static route", sub: { "<dest>": { desc: "Destination network", sub: { "<mask>": { desc: "Subnet mask", sub: { "<next-hop>": { desc: "Next-hop IP or exit interface", sub: { "<1-255>": { desc: "Administrative distance", cr: true } }, cr: true }, ...IFACE_TYPE_SUB }, cr: true } } } } },
               routing: { desc: "Disable IP routing", cr: true },
             },
           },
@@ -1669,20 +1669,66 @@
       pipeSuffix = ` | ${opMatches[0]} ${pipeTokens.slice(1).join(" ")}`;
     }
 
-    let root = IOS_TREES[mode] || IOS_TREES.config;
+    // Authentic Cisco IOS 'no <command>' support across all configuration modes:
+    // 1) Try mode's explicit 'no.sub' (handles short negations like 'no shutdown', 'no ip address', 'no access-list 100')
+    // 2) Fallback to strictly validating the negated full command against the mode's command tree (e.g. 'no ip route ...', 'no switchport trunk native vlan 99', 'no network ...')
+    if (mode.startsWith("config") && !pipeSuffix && /^no(?:\s|$)/i.test(trimmed)) {
+      const restRaw = trimmed.replace(/^no\s*/i, "").trim();
+      if (!restRaw) {
+        return { ok: false, rootMatched: true, error: "% Incomplete command." };
+      }
+      const noRes = expandAgainstRoot(IOS_TREES[mode] || IOS_TREES.config, trimmed, mode, true);
+      if (noRes.ok) return noRes;
+
+      const restFirst = tokenizeIos(restRaw)[0] || "";
+      if (!/^(do|end|exit|no)$/i.test(restFirst)) {
+        const innerRes = expandAgainstRoot(IOS_TREES[mode] || IOS_TREES.config, restRaw, mode, false);
+        if (innerRes.ok) {
+          return {
+            ok: true,
+            expanded: `no ${innerRes.expanded}`,
+            tokens: ["no", ...innerRes.tokens],
+            rootMatched: true,
+          };
+        }
+        if (innerRes.error && innerRes.error.includes("Incomplete")) {
+          return { ok: false, rootMatched: true, error: "% Incomplete command." };
+        }
+        if (innerRes.badToken) {
+          return { ok: false, rootMatched: true, error: formatCaretError(trimmed, innerRes.badToken, 1) };
+        }
+      }
+      return noRes;
+    }
+
+    const baseRes = expandAgainstRoot(IOS_TREES[mode] || IOS_TREES.config, mainPart, mode, true);
+    if (!baseRes.ok) return baseRes;
+
+    // Verify pipe only used on show / do show commands
+    if (pipeSuffix && !(baseRes.tokens[0] === "show" || (baseRes.tokens[0] === "do" && baseRes.tokens[1] === "show"))) {
+      return { ok: false, rootMatched: baseRes.rootMatched, error: formatCaretError(trimmed, "|", baseRes.tokens.length) };
+    }
+
+    return { ok: true, expanded: baseRes.expanded + pipeSuffix, tokens: baseRes.tokens, rootMatched: baseRes.rootMatched };
+  }
+
+  function expandAgainstRoot(initialRoot, mainPart, mode, allowSubmodeJump) {
+    let root = initialRoot;
     const tokens = tokenizeIos(mainPart);
     if (!tokens.length) {
-      return { ok: false, error: formatCaretError(trimmed, "|", 0) };
+      return { ok: false, rootMatched: false, error: formatCaretError(mainPart, "|", 0) };
     }
 
     const strictOpts = { strict: true };
 
     // Authentic IOS submode-jump: e.g., typing "int g0/0" or "line vty 0 15" from config-router / config-vlan / config-acl
-    const firstTest = matchKeyInNode(root, tokens[0], strictOpts);
-    if (firstTest.kind === "none" && mode.startsWith("config-")) {
-      const globalTest = matchKeyInNode(IOS_TREES.config, tokens[0], strictOpts);
-      if (globalTest.kind === "literal" && SUBMODE_JUMP_KEYS.has(globalTest.key)) {
-        root = IOS_TREES.config;
+    if (allowSubmodeJump) {
+      const firstTest = matchKeyInNode(root, tokens[0], strictOpts);
+      if (firstTest.kind === "none" && mode.startsWith("config-")) {
+        const globalTest = matchKeyInNode(IOS_TREES.config, tokens[0], strictOpts);
+        if (globalTest.kind === "literal" && SUBMODE_JUMP_KEYS.has(globalTest.key)) {
+          root = IOS_TREES.config;
+        }
       }
     }
 
@@ -1700,7 +1746,7 @@
         continue;
       }
       if (!node) {
-        return { ok: false, rootMatched, error: formatCaretError(trimmed, tok, i) };
+        return { ok: false, rootMatched, badToken: tok, error: formatCaretError(mainPart, tok, i) };
       }
       const stepOpts = { strict: true, allowHostOrV6 };
       let m = matchKeyInNode(node, tok, stepOpts);
@@ -1717,7 +1763,7 @@
         }
       }
       if (m.kind === "ambiguous") {
-        return { ok: false, error: `% Ambiguous command: "${trimmed}" (matches: ${m.matches.join(", ")})` };
+        return { ok: false, rootMatched, error: `% Ambiguous command: "${mainPart}" (matches: ${m.matches.join(", ")})` };
       }
       if (m.kind === "literal") {
         if (i === 0) rootMatched = true;
@@ -1732,20 +1778,15 @@
         if (m.key === "<text>") allowRestOfLine = true;
         node = m.entry.sub || null;
       } else {
-        return { ok: false, rootMatched, error: formatCaretError(trimmed, tok, i) };
+        return { ok: false, rootMatched, badToken: tok, error: formatCaretError(mainPart, tok, i) };
       }
-    }
-
-    // Verify pipe only used on show / do show commands
-    if (pipeSuffix && !(expanded[0] === "show" || (expanded[0] === "do" && expanded[1] === "show"))) {
-      return { ok: false, rootMatched, error: formatCaretError(trimmed, "|", tokens.length) };
     }
 
     if (!lastCr) {
       return { ok: false, rootMatched, error: "% Incomplete command." };
     }
 
-    return { ok: true, expanded: expanded.join(" ") + pipeSuffix, tokens: expanded, rootMatched };
+    return { ok: true, expanded: expanded.join(" "), tokens: expanded, rootMatched };
   }
 
   window.CISCO_IOS_CLI = {

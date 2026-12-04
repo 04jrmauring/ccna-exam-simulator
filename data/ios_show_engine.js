@@ -224,6 +224,15 @@
         model.hostname = m[1];
         return;
       }
+      if (/^no\s+hostname$/i.test(cmd)) {
+        model.hostname = dev;
+        return;
+      }
+      if ((m = cmd.match(/^no\s+interface\s+(.+)$/i))) {
+        const key = shortIfName(m[1]);
+        delete model.interfaces[key];
+        return;
+      }
 
       // Context switches
       if ((m = cmd.match(/^interface\s+range\s+(.+)$/i))) {
@@ -287,9 +296,87 @@
         return;
       }
 
-      // Global commands
+      // Global commands + live 'no ...' removals
       if (/^ip\s+routing$/i.test(cmd)) { model.ipRouting = true; return; }
+      if (/^no\s+ip\s+routing$/i.test(cmd)) { model.ipRouting = false; return; }
       if (/^ipv6\s+unicast-routing$/i.test(cmd)) { model.ipv6Routing = true; return; }
+      if (/^no\s+ipv6\s+unicast-routing$/i.test(cmd)) { model.ipv6Routing = false; return; }
+      if (/^no\s+router\s+ospf/i.test(cmd)) {
+        model.ospf = { pid: null, routerId: null, refBw: 100, defaultOrig: false, passiveIfs: [], networks: [] };
+        activeOspfPid = null;
+        return;
+      }
+      if ((m = cmd.match(/^no\s+ip\s+route\s+(\S+)(?:\s+(\S+))?(?:\s+(\S+))?/i))) {
+        model.staticRoutesV4 = model.staticRoutesV4.filter(
+          (r) => !(r.dest === m[1] && (!m[2] || r.mask === m[2]) && (!m[3] || r.nextHop.toLowerCase() === m[3].toLowerCase()))
+        );
+        return;
+      }
+      if ((m = cmd.match(/^no\s+ipv6\s+route\s+(\S+)(?:\s+(\S+))?/i))) {
+        model.staticRoutesV6 = model.staticRoutesV6.filter(
+          (r) => !(r.dest.toLowerCase() === m[1].toLowerCase() && (!m[2] || r.nextHop.toLowerCase() === m[2].toLowerCase()))
+        );
+        return;
+      }
+      if ((m = cmd.match(/^no\s+access-list\s+(\d+)/i))) {
+        delete model.acls[m[1]];
+        return;
+      }
+      if ((m = cmd.match(/^no\s+ip\s+access-list\s+(?:standard|extended)\s+(\S+)/i))) {
+        delete model.acls[m[1]];
+        return;
+      }
+      if ((m = cmd.match(/^no\s+ip\s+nat\s+inside\s+source\s+static\s+(\S+)\s+(\S+)/i))) {
+        model.natStatic = model.natStatic.filter((x) => !(x.insideLocal === m[1] && x.insideGlobal === m[2]));
+        return;
+      }
+      if ((m = cmd.match(/^no\s+ip\s+nat\s+inside\s+source\s+list\s+(\S+)/i))) {
+        model.natOverload = model.natOverload.filter((x) => x.acl !== m[1]);
+        return;
+      }
+      if (/^no\s+ip\s+nat$/i.test(cmd)) {
+        model.natStatic = []; model.natOverload = [];
+        return;
+      }
+      if ((m = cmd.match(/^no\s+ip\s+dhcp\s+pool\s+(\S+)/i))) {
+        delete model.dhcpPools[m[1]];
+        return;
+      }
+      if ((m = cmd.match(/^no\s+ip\s+dhcp\s+excluded-address(?:\s+(\S+)(?:\s+(\S+))?)?/i))) {
+        if (!m[1]) model.dhcpExcluded = [];
+        else {
+          const target = m[2] ? `${m[1]} - ${m[2]}` : m[1];
+          model.dhcpExcluded = model.dhcpExcluded.filter((x) => x !== target && !x.startsWith(m[1]));
+        }
+        return;
+      }
+      if (/^no\s+ip\s+dhcp\s+snooping$/i.test(cmd)) { model.dhcpSnooping.enabled = false; return; }
+      if ((m = cmd.match(/^no\s+ip\s+dhcp\s+snooping\s+vlan\s+(\S+)/i))) {
+        model.dhcpSnooping.vlans = model.dhcpSnooping.vlans.filter((v) => v !== m[1]);
+        return;
+      }
+      if ((m = cmd.match(/^no\s+ip\s+arp\s+inspection\s+vlan\s+(\S+)/i))) {
+        model.dai.vlans = model.dai.vlans.filter((v) => v !== m[1]);
+        return;
+      }
+      if (/^no\s+ip\s+arp\s+inspection\s+validate/i.test(cmd)) { model.dai.validate = []; return; }
+      if (/^no\s+spanning-tree\s+mode/i.test(cmd)) { model.stp.mode = "pvst"; return; }
+      if ((m = cmd.match(/^no\s+spanning-tree\s+vlan\s+(\S+)/i))) {
+        delete model.stp.priorities[m[1]];
+        model.stp.rootPrimary = model.stp.rootPrimary.filter((v) => v !== m[1]);
+        model.stp.rootSecondary = model.stp.rootSecondary.filter((v) => v !== m[1]);
+        return;
+      }
+      if ((m = cmd.match(/^no\s+ntp\s+server\s+(\S+)/i))) { model.ntp.servers = model.ntp.servers.filter((s) => s !== m[1]); return; }
+      if (/^no\s+ntp\s+master/i.test(cmd)) { model.ntp.masterStratum = null; return; }
+      if (/^no\s+ntp\s+authenticate/i.test(cmd)) { model.ntp.authenticate = false; return; }
+      if (/^no\s+ip\s+domain[- ]name/i.test(cmd)) { model.ssh.domain = null; return; }
+      if ((m = cmd.match(/^no\s+username\s+(\S+)/i))) { model.ssh.users = model.ssh.users.filter((u) => u !== m[1]); return; }
+      if ((m = cmd.match(/^no\s+logging\s+(?:host\s+)?(\d+\.\d+\.\d+\.\d+)/i))) { model.logging.hosts = model.logging.hosts.filter((h) => h !== m[1]); return; }
+      if (/^no\s+mls\s+qos$/i.test(cmd)) { model.mlsQos = false; return; }
+      if (/^no\s+ip\s+http\s+secure-server$/i.test(cmd)) { model.httpSecure = false; return; }
+      if (/^no\s+restconf$/i.test(cmd)) { model.restconf = false; return; }
+      if (/^no\s+netconf-yang$/i.test(cmd)) { model.netconf = false; return; }
       if (/^no\s+cdp\s+run$/i.test(cmd)) { model.cdp.enabled = false; return; }
       if (/^cdp\s+run$/i.test(cmd)) { model.cdp.enabled = true; return; }
       if ((m = cmd.match(/^cdp\s+timer\s+(\d+)/i))) { model.cdp.timer = Number(m[1]); return; }
@@ -382,10 +469,13 @@
       if ((m = cmd.match(/^vtp\s+domain\s+(\S+)/i))) { model.vtp.domain = m[1]; return; }
 
       // OSPF router submode commands
-      if (activeOspfPid || /^(router-id|network|passive-interface|no\s+passive-interface|default-information|auto-cost)/i.test(cmd)) {
+      if (activeOspfPid || /^(no\s+)?(router-id|network|passive-interface|default-information|auto-cost)/i.test(cmd)) {
         if ((m = cmd.match(/^router-id\s+(\S+)/i))) { model.ospf.routerId = m[1]; return; }
+        if (/^no\s+router-id/i.test(cmd)) { model.ospf.routerId = null; return; }
         if ((m = cmd.match(/^auto-cost\s+reference-bandwidth\s+(\d+)/i))) { model.ospf.refBw = Number(m[1]); return; }
+        if (/^no\s+auto-cost/i.test(cmd)) { model.ospf.refBw = 100; return; }
         if (/^default-information\s+originate/i.test(cmd)) { model.ospf.defaultOrig = true; return; }
+        if (/^no\s+default-information\s+originate/i.test(cmd)) { model.ospf.defaultOrig = false; return; }
         if ((m = cmd.match(/^passive-interface\s+(.+)$/i))) {
           const pif = shortIfName(m[1]);
           if (!model.ospf.passiveIfs.includes(pif)) model.ospf.passiveIfs.push(pif);
@@ -400,21 +490,33 @@
           model.ospf.networks.push({ net: m[1], wild: m[2], area: m[3] });
           return;
         }
+        if ((m = cmd.match(/^no\s+network(?:\s+(\S+)(?:\s+(\S+))?)?/i))) {
+          if (!m[1]) model.ospf.networks = [];
+          else model.ospf.networks = model.ospf.networks.filter((n) => !(n.net === m[1] && (!m[2] || n.wild === m[2])));
+          return;
+        }
       }
 
       // DHCP Pool submode commands
       if (activeDhcpPool) {
         if ((m = cmd.match(/^network\s+(\S+)\s+(\S+)/i))) { activeDhcpPool.network = m[1]; activeDhcpPool.mask = m[2]; return; }
+        if (/^no\s+network/i.test(cmd)) { activeDhcpPool.network = null; activeDhcpPool.mask = null; return; }
         if ((m = cmd.match(/^default-router\s+(\S+)/i))) { activeDhcpPool.router = m[1]; return; }
+        if (/^no\s+default-router/i.test(cmd)) { activeDhcpPool.router = null; return; }
         if ((m = cmd.match(/^dns-server\s+(\S+)/i))) { activeDhcpPool.dns = m[1]; return; }
+        if (/^no\s+dns-server/i.test(cmd)) { activeDhcpPool.dns = null; return; }
         if ((m = cmd.match(/^option\s+43\s+(.+)$/i))) { activeDhcpPool.option43 = m[1]; return; }
+        if (/^no\s+option/i.test(cmd)) { activeDhcpPool.option43 = null; return; }
       }
 
       // VTY Line submode commands
       if (activeLine === "vty") {
         if (/^login\s+local/i.test(cmd)) { model.ssh.vtyLogin = "local"; return; }
+        if (/^no\s+login/i.test(cmd)) { model.ssh.vtyLogin = "default"; return; }
         if ((m = cmd.match(/^transport\s+input\s+(.+)$/i))) { model.ssh.vtyTransport = m[1]; return; }
+        if (/^no\s+transport/i.test(cmd)) { model.ssh.vtyTransport = "all"; return; }
         if ((m = cmd.match(/^access-class\s+(\S+)\s+in/i))) { model.ssh.vtyAcl = m[1]; return; }
+        if (/^no\s+access-class/i.test(cmd)) { model.ssh.vtyAcl = null; return; }
       }
 
       // WLC WLAN submode commands
@@ -429,6 +531,39 @@
           if (/^no\s+shutdown$/i.test(cmd)) { ifObj.adminDown = false; return; }
           if (/^shutdown$/i.test(cmd)) { ifObj.adminDown = true; return; }
           if (/^no\s+switchport$/i.test(cmd)) { ifObj.mode = "routed"; return; }
+          if (/^no\s+description/i.test(cmd)) { ifObj.description = ""; return; }
+          if (/^no\s+ip\s+address/i.test(cmd)) { ifObj.ip = null; ifObj.mask = null; return; }
+          if (/^no\s+ipv6\s+address/i.test(cmd)) { ifObj.ipv6Gua = null; ifObj.ipv6Lla = null; return; }
+          if (/^no\s+switchport\s+mode/i.test(cmd)) { ifObj.mode = "access"; return; }
+          if (/^no\s+switchport\s+access\s+vlan/i.test(cmd)) { ifObj.accessVlan = "1"; return; }
+          if (/^no\s+switchport\s+voice\s+vlan/i.test(cmd)) { ifObj.voiceVlan = null; return; }
+          if (/^no\s+switchport\s+trunk\s+native\s+vlan/i.test(cmd)) { ifObj.nativeVlan = "1"; return; }
+          if (/^no\s+switchport\s+trunk\s+allowed\s+vlan/i.test(cmd)) { ifObj.allowedVlans = "all"; return; }
+          if (/^no\s+switchport\s+nonegotiate/i.test(cmd)) { ifObj.nonegotiate = false; return; }
+          if (/^no\s+switchport\s+port-security$/i.test(cmd)) { ifObj.portSec = { enabled: false, max: 1, sticky: false, violation: "shutdown" }; return; }
+          if (/^no\s+switchport\s+port-security\s+maximum/i.test(cmd)) { ifObj.portSec.max = 1; return; }
+          if (/^no\s+switchport\s+port-security\s+mac-address/i.test(cmd)) { ifObj.portSec.sticky = false; return; }
+          if (/^no\s+switchport\s+port-security\s+violation/i.test(cmd)) { ifObj.portSec.violation = "shutdown"; return; }
+          if (/^no\s+encapsulation\s+dot1q/i.test(cmd)) { ifObj.dot1q = null; return; }
+          if (/^no\s+ip\s+ospf\s+\d+\s+area/i.test(cmd)) { ifObj.ospfPid = null; ifObj.ospfArea = null; return; }
+          if (/^no\s+ip\s+ospf\s+priority/i.test(cmd)) { ifObj.ospfPriority = 1; return; }
+          if (/^no\s+ip\s+ospf\s+cost/i.test(cmd)) { ifObj.ospfCost = null; return; }
+          if (/^no\s+ip\s+ospf\s+network/i.test(cmd)) { ifObj.ospfNetwork = "BROADCAST"; return; }
+          if (/^no\s+ip\s+nat/i.test(cmd)) { ifObj.natDir = null; return; }
+          if (/^no\s+ip\s+helper-address/i.test(cmd)) { ifObj.helperAddr = null; return; }
+          if (/^no\s+ip\s+access-group/i.test(cmd)) { ifObj.aclIn = null; ifObj.aclOut = null; return; }
+          if (/^no\s+standby/i.test(cmd)) { ifObj.hsrp = null; return; }
+          if (/^no\s+ip\s+dhcp\s+snooping\s+trust/i.test(cmd)) { ifObj.dhcpTrust = false; return; }
+          if (/^no\s+ip\s+dhcp\s+snooping\s+limit/i.test(cmd)) { ifObj.dhcpRate = null; return; }
+          if (/^no\s+ip\s+arp\s+inspection\s+trust/i.test(cmd)) { ifObj.daiTrust = false; return; }
+          if (/^no\s+spanning-tree\s+portfast/i.test(cmd)) { ifObj.portfast = false; return; }
+          if (/^no\s+spanning-tree\s+bpduguard/i.test(cmd)) { ifObj.bpduguard = false; return; }
+          if (/^no\s+mls\s+qos\s+trust/i.test(cmd)) { ifObj.qosTrust = null; return; }
+          if (/^no\s+duplex/i.test(cmd)) { ifObj.duplex = "Auto"; return; }
+          if (/^no\s+speed/i.test(cmd)) { ifObj.speed = "Auto"; return; }
+          if (/^cdp\s+enable$/i.test(cmd)) { ifObj.cdpDisabled = false; return; }
+          if (/^no\s+lldp\s+transmit$/i.test(cmd)) { ifObj.lldpTx = false; return; }
+          if (/^no\s+lldp\s+receive$/i.test(cmd)) { ifObj.lldpRx = false; return; }
           if ((m = cmd.match(/^description\s+(.+)$/i))) { ifObj.description = m[1]; return; }
           if ((m = cmd.match(/^ip\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)/i))) {
             ifObj.ip = m[1]; ifObj.mask = m[2]; return;

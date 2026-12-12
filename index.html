@@ -4,10 +4,368 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CCNA 200-301 — Cisco Packet Tracer Lab &amp; 100Q Exam Simulator</title>
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=29" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- ====================================================================== -->
+  <!-- AUTHENTICATION / LOGIN PAGE GATE (Reference Split-Card Design)         -->
+  <!-- ====================================================================== -->
+  <div class="auth-gate" id="authGate" role="main" aria-label="Sign in to NetCertLab">
+    <div class="auth-card">
+      <!-- Left Cobalt-Indigo Hero Showcase -->
+      <div class="auth-hero">
+        <div class="auth-hero-copy">
+          <h1>Master CCNA with your personal lab</h1>
+          <p>Personalize your study plan and track every mock, proctored, and section exam attempt in one dashboard.</p>
+        </div>
+
+        <!-- Custom 3D-Shaded Network Engineer Configuring Server & Cisco Devices -->
+        <div class="auth-hero-art" aria-hidden="true">
+          <svg viewBox="0 0 360 275" fill="none" xmlns="http://www.w3.org/2000/svg" class="auth-hero-svg">
+            <defs>
+              <linearGradient id="rackBodyGrad" x1="26" y1="42" x2="146" y2="248" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#22305c"/>
+                <stop offset="1" stop-color="#111936"/>
+              </linearGradient>
+              <linearGradient id="rackSideGrad" x1="138" y1="44" x2="152" y2="246" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#31437d"/>
+                <stop offset="1" stop-color="#1b264d"/>
+              </linearGradient>
+              <linearGradient id="unitFaceGrad" x1="36" y1="0" x2="132" y2="0" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#2d3e73"/>
+                <stop offset="1" stop-color="#1b274f"/>
+              </linearGradient>
+              <linearGradient id="skinGrad" x1="210" y1="74" x2="256" y2="120" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#ffd7cd"/>
+                <stop offset="1" stop-color="#f0ab9d"/>
+              </linearGradient>
+              <linearGradient id="jacketGrad" x1="200" y1="118" x2="274" y2="188" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#ffffff"/>
+                <stop offset="1" stop-color="#dbe4ff"/>
+              </linearGradient>
+              <linearGradient id="pantsGrad" x1="204" y1="180" x2="268" y2="246" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#233bd4"/>
+                <stop offset="1" stop-color="#162799"/>
+              </linearGradient>
+              <linearGradient id="laptopShellGrad" x1="158" y1="134" x2="216" y2="178" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#334155"/>
+                <stop offset="1" stop-color="#0f172a"/>
+              </linearGradient>
+              <linearGradient id="routerBoxGrad" x1="286" y1="202" x2="342" y2="246" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#293a6e"/>
+                <stop offset="1" stop-color="#141e3d"/>
+              </linearGradient>
+              <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+                <stop stop-color="#1a226e" stop-opacity="0.48"/>
+                <stop offset="1" stop-color="#1a226e" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="portGlow" cx="50%" cy="50%" r="50%">
+                <stop stop-color="#38bdf8" stop-opacity="0.7"/>
+                <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Soft ground shadow -->
+            <ellipse cx="182" cy="256" rx="154" ry="13" fill="url(#floorShadow)"/>
+
+            <!-- ============================================================ -->
+            <!-- SERVER & CISCO NETWORK RACK (LEFT)                           -->
+            <!-- ============================================================ -->
+            <g>
+              <!-- Rack feet -->
+              <rect x="34" y="246" width="14" height="7" rx="2" fill="#0f172a"/>
+              <rect x="122" y="246" width="14" height="7" rx="2" fill="#0f172a"/>
+              <!-- 3D Side depth panel -->
+              <path d="M138 46 L149 52 L149 244 L138 248 Z" fill="url(#rackSideGrad)"/>
+              <!-- Main Rack Cabinet -->
+              <rect x="26" y="42" width="114" height="206" rx="10" fill="url(#rackBodyGrad)" stroke="#4f64b5" stroke-width="1.6"/>
+              <!-- Top Rack Bezel -->
+              <rect x="34" y="50" width="98" height="7" rx="3.5" fill="#3a4f91"/>
+              <circle cx="42" cy="53.5" r="2" fill="#38bdf8"/>
+              <circle cx="49" cy="53.5" r="2" fill="#4ade80"/>
+              <rect x="106" y="52" width="20" height="3" rx="1.5" fill="#64748b"/>
+
+              <!-- UNIT 1: Cisco Catalyst 24-Port Switch -->
+              <rect x="34" y="64" width="98" height="36" rx="6" fill="url(#unitFaceGrad)" stroke="#4c64b0" stroke-width="1"/>
+              <rect x="39" y="69" width="22" height="4" rx="2" fill="#00bceb"/>
+              <!-- Switch Ethernet Ports (2 rows of 6) -->
+              <g fill="#0b1224" stroke="#3b4f8c" stroke-width="0.7">
+                <rect x="40" y="77" width="8" height="7" rx="1.2"/>
+                <rect x="50" y="77" width="8" height="7" rx="1.2"/>
+                <rect x="60" y="77" width="8" height="7" rx="1.2"/>
+                <rect x="70" y="77" width="8" height="7" rx="1.2"/>
+                <rect x="80" y="77" width="8" height="7" rx="1.2"/>
+                <rect x="90" y="77" width="8" height="7" rx="1.2"/>
+                <rect x="40" y="87" width="8" height="7" rx="1.2"/>
+                <rect x="50" y="87" width="8" height="7" rx="1.2"/>
+                <rect x="60" y="87" width="8" height="7" rx="1.2"/>
+                <rect x="70" y="87" width="8" height="7" rx="1.2"/>
+                <rect x="80" y="87" width="8" height="7" rx="1.2"/>
+                <rect x="90" y="87" width="8" height="7" rx="1.2"/>
+              </g>
+              <!-- Glowing Port LEDs -->
+              <circle cx="44" cy="75" r="1.4" fill="#4ade80"/>
+              <circle cx="54" cy="75" r="1.4" fill="#4ade80"/>
+              <circle cx="64" cy="75" r="1.4" fill="#fbbf24"/>
+              <circle cx="74" cy="75" r="1.4" fill="#4ade80"/>
+              <circle cx="84" cy="75" r="1.4" fill="#4ade80"/>
+              <circle cx="94" cy="75" r="1.4" fill="#38bdf8"/>
+              <!-- SFP Uplink Ports on Right -->
+              <rect x="104" y="76" width="10" height="17" rx="2" fill="#0f172a" stroke="#00bceb" stroke-width="1"/>
+              <rect x="117" y="76" width="10" height="17" rx="2" fill="#0f172a" stroke="#4ade80" stroke-width="1"/>
+              <!-- Active Connection Glow where Engineer plugs patch cable -->
+              <circle cx="122" cy="85" r="13" fill="url(#portGlow)"/>
+
+              <!-- UNIT 2: Cisco ISR Core Router -->
+              <rect x="34" y="108" width="98" height="36" rx="6" fill="url(#unitFaceGrad)" stroke="#4c64b0" stroke-width="1"/>
+              <!-- Router Vent Grill -->
+              <g stroke="#64748b" stroke-width="1.5" stroke-linecap="round" opacity="0.6">
+                <line x1="41" y1="117" x2="41" y2="135"/>
+                <line x1="46" y1="117" x2="46" y2="135"/>
+                <line x1="51" y1="117" x2="51" y2="135"/>
+                <line x1="56" y1="117" x2="56" y2="135"/>
+              </g>
+              <!-- Router Console & GigE Module -->
+              <rect x="64" y="114" width="61" height="24" rx="4" fill="#131c38" stroke="#3b4f8c" stroke-width="0.9"/>
+              <rect x="70" y="121" width="11" height="9" rx="1.5" fill="#0284c7" stroke="#38bdf8" stroke-width="0.9"/>
+              <rect x="85" y="121" width="11" height="9" rx="1.5" fill="#0f172a" stroke="#4ade80" stroke-width="0.9"/>
+              <rect x="100" y="121" width="11" height="9" rx="1.5" fill="#0f172a" stroke="#fbbf24" stroke-width="0.9"/>
+              <circle cx="117" cy="123" r="2" fill="#4ade80"/>
+              <circle cx="117" cy="129" r="2" fill="#38bdf8"/>
+
+              <!-- UNIT 3: Enterprise Server Node 1 -->
+              <rect x="34" y="152" width="98" height="38" rx="6" fill="url(#unitFaceGrad)" stroke="#4c64b0" stroke-width="1"/>
+              <!-- Hot-swap Drive Bays -->
+              <g fill="#121b36" stroke="#3d5291" stroke-width="0.8">
+                <rect x="40" y="159" width="16" height="24" rx="2.5"/>
+                <rect x="59" y="159" width="16" height="24" rx="2.5"/>
+                <rect x="78" y="159" width="16" height="24" rx="2.5"/>
+                <rect x="97" y="159" width="16" height="24" rx="2.5"/>
+              </g>
+              <circle cx="48" cy="165" r="1.8" fill="#4ade80"/>
+              <circle cx="67" cy="165" r="1.8" fill="#4ade80"/>
+              <circle cx="86" cy="165" r="1.8" fill="#38bdf8"/>
+              <circle cx="105" cy="165" r="1.8" fill="#4ade80"/>
+              <rect x="118" y="160" width="8" height="22" rx="2" fill="#1e293b"/>
+              <circle cx="122" cy="165" r="2" fill="#38bdf8"/>
+              <circle cx="122" cy="172" r="1.6" fill="#4ade80"/>
+
+              <!-- UNIT 4: Enterprise Server Node 2 -->
+              <rect x="34" y="198" width="98" height="38" rx="6" fill="url(#unitFaceGrad)" stroke="#4c64b0" stroke-width="1"/>
+              <rect x="41" y="206" width="54" height="6" rx="3" fill="#0f172a"/>
+              <rect x="41" y="216" width="54" height="6" rx="3" fill="#0f172a"/>
+              <rect x="41" y="226" width="38" height="4" rx="2" fill="#0f172a"/>
+              <rect x="44" y="207.5" width="28" height="3" rx="1.5" fill="#00bceb" opacity="0.85"/>
+              <rect x="44" y="217.5" width="36" height="3" rx="1.5" fill="#4ade80" opacity="0.85"/>
+              <circle cx="108" cy="211" r="2.4" fill="#4ade80"/>
+              <circle cx="118" cy="211" r="2.4" fill="#38bdf8"/>
+              <circle cx="108" cy="222" r="2.4" fill="#fbbf24"/>
+              <circle cx="118" cy="222" r="2.4" fill="#4ade80"/>
+
+              <!-- Neat Side Patch Cables looping between Switch & Router -->
+              <path d="M44 84 C20 88, 18 122, 42 126" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+              <path d="M54 91 C16 98, 16 132, 68 126" stroke="#a78bfa" stroke-width="2.4" stroke-linecap="round" fill="none" opacity="0.9"/>
+            </g>
+
+            <!-- ============================================================ -->
+            <!-- FLOATING LIVE CISCO IOS TERMINAL CARD (TOP RIGHT)            -->
+            <!-- ============================================================ -->
+            <g>
+              <rect x="218" y="22" width="124" height="50" rx="11" fill="#131c38" fill-opacity="0.9" stroke="#60a5fa" stroke-opacity="0.55" stroke-width="1.2"/>
+              <circle cx="230" cy="33" r="2.6" fill="#4ade80"/>
+              <circle cx="239" cy="33" r="2.6" fill="#fbbf24"/>
+              <circle cx="248" cy="33" r="2.6" fill="#38bdf8"/>
+              <rect x="294" y="29" width="38" height="9" rx="4.5" fill="#16a34a" fill-opacity="0.3" stroke="#4ade80" stroke-width="0.8"/>
+              <text x="313" y="36" fill="#86efac" font-size="6.4" font-weight="700" font-family="monospace" text-anchor="middle">UP / OK</text>
+              <text x="228" y="49" fill="#38bdf8" font-size="8" font-weight="700" font-family="monospace">R1(config)#</text>
+              <text x="228" y="61" fill="#e2e8f0" font-size="7.5" font-family="monospace">no shut • wr mem</text>
+            </g>
+
+            <!-- ============================================================ -->
+            <!-- COMPACT WIRELESS ROUTER / LAB STAND (FAR RIGHT)              -->
+            <!-- ============================================================ -->
+            <g>
+              <!-- Signal waves -->
+              <path d="M312 182 Q320 174 328 182" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.85"/>
+              <path d="M306 175 Q320 163 334 175" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.55"/>
+              <!-- Antennas -->
+              <line x1="305" y1="208" x2="301" y2="188" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>
+              <line x1="335" y1="208" x2="339" y2="188" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/>
+              <!-- Router Body on Pedestal -->
+              <rect x="294" y="206" width="52" height="17" rx="5" fill="url(#routerBoxGrad)" stroke="#4f64b5" stroke-width="1.2"/>
+              <circle cx="304" cy="214.5" r="2" fill="#4ade80"/>
+              <circle cx="312" cy="214.5" r="2" fill="#38bdf8"/>
+              <circle cx="320" cy="214.5" r="2" fill="#4ade80"/>
+              <rect x="328" y="212.5" width="11" height="4" rx="2" fill="#00bceb"/>
+              <!-- Stand legs -->
+              <rect x="302" y="223" width="36" height="26" rx="4" fill="#2c3c8f" stroke="#4f64b5" stroke-width="1"/>
+              <rect x="308" y="230" width="24" height="4" rx="2" fill="#60a5fa" opacity="0.45"/>
+              <rect x="308" y="238" width="16" height="4" rx="2" fill="#60a5fa" opacity="0.3"/>
+            </g>
+
+            <!-- ============================================================ -->
+            <!-- NETWORK ENGINEER CONFIGURING THE RACK & CONSOLE LAPTOP       -->
+            <!-- ============================================================ -->
+            <g>
+              <!-- Legs & Sneakers (Standing confidently beside rack) -->
+              <path d="M225 186 L216 244" stroke="url(#pantsGrad)" stroke-width="18" stroke-linecap="round"/>
+              <path d="M249 186 L259 244" stroke="url(#pantsGrad)" stroke-width="18" stroke-linecap="round"/>
+              <!-- Left Sneaker -->
+              <ellipse cx="211" cy="249" rx="16" ry="7.2" fill="#38bdf8"/>
+              <path d="M197 251 L225 251" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+              <!-- Right Sneaker -->
+              <ellipse cx="264" cy="249" rx="16" ry="7.2" fill="#38bdf8"/>
+              <path d="M250 251 L278 251" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+
+              <!-- Back Arm (Reaching into Switch Port Gi0/1 with RJ45 Patch Cable!) -->
+              <path d="M214 132 C188 124, 166 106, 138 90" stroke="#e4ebff" stroke-width="14" stroke-linecap="round"/>
+              <!-- Hand holding RJ45 connector -->
+              <circle cx="134" cy="88" r="7.5" fill="#ffd2c8"/>
+              <!-- Glowing cyan patch plug clicking into switch SFP/port -->
+              <rect x="121" y="83" width="11" height="7" rx="2" fill="#38bdf8" stroke="#ffffff" stroke-width="1"/>
+              <!-- Tiny connection spark lines -->
+              <path d="M122 75 L120 69 M130 76 L134 71 M115 80 L110 77" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round"/>
+
+              <!-- Engineer Torso / Tech Hoodie -->
+              <rect x="208" y="122" width="56" height="68" rx="22" fill="url(#jacketGrad)"/>
+              <!-- Jacket collar & zip detail -->
+              <path d="M226 122 L236 135 L246 122" stroke="#5263f8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <line x1="236" y1="135" x2="236" y2="188" stroke="#c7d2fe" stroke-width="2"/>
+              <!-- Tech ID Lanyard Badge -->
+              <rect x="242" y="144" width="14" height="18" rx="3" fill="#0ea5e9" stroke="#ffffff" stroke-width="1.2"/>
+              <rect x="245" y="148" width="8" height="3" rx="1.5" fill="#ffffff"/>
+              <rect x="245" y="153" width="6" height="2" rx="1" fill="#bae6fd"/>
+
+              <!-- Engineer Head -->
+              <circle cx="235" cy="98" r="22" fill="url(#skinGrad)"/>
+              <!-- Styled Hair -->
+              <path d="M214 95 C215 74, 255 72, 258 95 C250 86, 240 85, 226 88 C220 89, 217 92, 214 95 Z" fill="#2c2440"/>
+              <!-- Smart Glasses (Facing slightly left toward rack/laptop) -->
+              <rect x="217" y="94" width="13" height="9" rx="4" fill="#ffffff" fill-opacity="0.25" stroke="#1e293b" stroke-width="1.8"/>
+              <rect x="234" y="94" width="13" height="9" rx="4" fill="#ffffff" fill-opacity="0.25" stroke="#1e293b" stroke-width="1.8"/>
+              <line x1="230" y1="98" x2="234" y2="98" stroke="#1e293b" stroke-width="1.8"/>
+              <!-- Eyes -->
+              <circle cx="223" cy="98.5" r="2.2" fill="#1e1b2e"/>
+              <circle cx="240" cy="98.5" r="2.2" fill="#1e1b2e"/>
+              <circle cx="223.7" cy="97.8" r="0.8" fill="#ffffff"/>
+              <circle cx="240.7" cy="97.8" r="0.8" fill="#ffffff"/>
+              <!-- Rosy cheeks & confident smile -->
+              <ellipse cx="218" cy="105" rx="3.4" ry="2" fill="#f78c8c" opacity="0.55"/>
+              <ellipse cx="244" cy="105" rx="3.4" ry="2" fill="#f78c8c" opacity="0.55"/>
+              <path d="M226 108 Q232 113 238 108" stroke="#5b3438" stroke-width="1.9" stroke-linecap="round" fill="none"/>
+              <!-- Sleek Tech Headset over ear -->
+              <path d="M236 76 C252 76, 258 88, 257 101" stroke="#38bdf8" stroke-width="3.4" stroke-linecap="round" fill="none"/>
+              <rect x="252" y="96" width="8" height="12" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.3"/>
+
+              <!-- Classic Light-Blue Cisco Console Rollover Cable (Router Console -> Laptop!) -->
+              <path d="M75 126 C82 162, 118 182, 162 172" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+              <path d="M75 126 C82 162, 118 182, 162 172" stroke="#bae6fd" stroke-width="1" stroke-dasharray="4 4" stroke-linecap="round" fill="none"/>
+
+              <!-- Engineer Front Arm holding & typing on Console Laptop -->
+              <path d="M254 138 C264 156, 246 172, 214 170" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+
+              <!-- Open Console Laptop held by Engineer -->
+              <g>
+                <!-- Laptop Screen Lid -->
+                <path d="M161 134 L205 137 L200 169 L157 166 Z" fill="url(#laptopShellGrad)" stroke="#60a5fa" stroke-width="1.3"/>
+                <!-- Live CLI lines on Laptop Screen -->
+                <rect x="165" y="142" width="22" height="2.6" rx="1.3" fill="#38bdf8"/>
+                <rect x="164" y="148" width="28" height="2.6" rx="1.3" fill="#4ade80"/>
+                <rect x="163" y="154" width="18" height="2.6" rx="1.3" fill="#e2e8f0" opacity="0.8"/>
+                <rect x="163" y="160" width="24" height="2.6" rx="1.3" fill="#fbbf24" opacity="0.9"/>
+                <!-- Laptop Keyboard Deck -->
+                <path d="M157 166 L220 170 L215 177 L153 173 Z" fill="#94a3b8"/>
+                <path d="M153 173 L215 177 L215 180 L153 176 Z" fill="#475569"/>
+                <!-- Typing hand on keyboard -->
+                <circle cx="206" cy="170" r="6.5" fill="#ffd2c8"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Right Clean Form Column -->
+      <div class="auth-form-pane">
+        <div class="auth-form-inner">
+          <!-- Brand Mark (Matches Reference Logoipsum Placement) -->
+          <div class="auth-brand">
+            <div class="auth-brand-icon" aria-hidden="true">
+              <svg viewBox="0 0 36 36" fill="none">
+                <circle cx="18" cy="18" r="18" fill="#5263f8"/>
+                <path d="M9 21V16.5M13 23V13.5M17 24V11.5M21 24V11.5M25 23V13.5M29 21V16.5" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <span class="auth-brand-text">NetCertLab</span>
+          </div>
+
+          <h2 class="auth-title" id="authModeTitle">Welcome Back</h2>
+          <p class="auth-subtitle" id="authModeSub">Please login to your account</p>
+
+          <!-- Status / Error Banner -->
+          <div class="auth-alert hidden" id="authAlertBox" role="alert"></div>
+
+          <form class="auth-form" id="authForm" novalidate>
+            <div class="auth-field hidden" id="authNameField">
+              <input type="text" id="authNameInput" class="auth-input" placeholder="Full Name" autocomplete="name" />
+            </div>
+
+            <div class="auth-field" id="authEmailField">
+              <input type="email" id="authEmailInput" class="auth-input" placeholder="Email" autocomplete="email" required />
+            </div>
+
+            <div class="auth-field auth-password-wrap" id="authPasswordField">
+              <input type="password" id="authPasswordInput" class="auth-input" placeholder="Password" autocomplete="current-password" required />
+              <button type="button" class="auth-eye-btn" id="authTogglePwBtn" aria-label="Toggle password visibility" title="Show or hide password">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C7 20 2.73 16.11 1 12c.74-1.73 1.88-3.36 3.31-4.69M9.9 4.24A10.94 10.94 0 0 1 12 4c5 0 9.27 3.89 11 8a11.05 11.05 0 0 1-2.16 3.19M1 1l22 22"/>
+                </svg>
+              </button>
+            </div>
+
+            <div class="auth-forgot-row" id="authForgotRow">
+              <button type="button" class="auth-link-muted" id="authForgotBtn">Forgot Password</button>
+            </div>
+
+            <button type="submit" class="auth-submit-btn" id="authSubmitBtn">Login</button>
+          </form>
+
+          <div class="auth-divider" id="authDividerRow">
+            <span id="authDividerText">or Login with</span>
+          </div>
+
+          <div class="auth-social-row" id="authSocialRow">
+            <button type="button" class="auth-social-btn" id="authGoogleBtn">
+              <svg class="auth-google-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#EA4335" d="M12 5.04c1.66 0 3.14.57 4.31 1.69l3.23-3.23C17.58 1.67 15.03.6 12 .6 7.45.6 3.51 3.21 1.61 7.01l3.77 2.93C6.27 7.13 8.9 5.04 12 5.04z"/>
+                <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.71 2.88c2.17-2 3.71-4.95 3.71-8.7z"/>
+                <path fill="#FBBC05" d="M5.38 14.06a7.17 7.17 0 0 1 0-4.12L1.61 7.01a11.99 11.99 0 0 0 0 9.98l3.77-2.93z"/>
+                <path fill="#34A853" d="M12 23.4c3.24 0 5.96-1.07 7.95-2.9l-3.71-2.88c-1.08.72-2.45 1.16-4.24 1.16-3.1 0-5.73-2.09-6.62-4.9l-3.77 2.93C3.51 20.79 7.45 23.4 12 23.4z"/>
+              </svg>
+              <span>Continue with Google</span>
+            </button>
+
+            <button type="button" class="auth-social-btn hidden" id="authGithubBtn">
+              <svg class="auth-google-icon" viewBox="0 0 24 24" fill="#111827" aria-hidden="true">
+                <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-1.94c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.7 1.25 3.36.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.29 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.8 1.18 1.83 1.18 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+              </svg>
+              <span>GitHub</span>
+            </button>
+          </div>
+
+          <div class="auth-footer-links">
+            <p class="auth-switch-text">
+              <span id="authSwitchPrompt">Don't have an account?</span>
+              <button type="button" class="auth-link-primary" id="authSwitchBtn">Create account</button>
+            </p>
+            <button type="button" class="auth-guest-btn" id="authGuestBtn">Continue as Guest (local browser only)</button>
+            <div class="auth-env-note" id="authEnvBadge"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell hidden" id="appShell">
     <!-- Left Sidebar -->
     <aside class="sidebar" aria-label="Primary Navigation">
       <div class="brand">
@@ -82,6 +440,15 @@
             <path d="M3.5 16.5h13M5.5 13.5v-3M10 13.5v-7M14.5 13.5v-5" stroke-linecap="round" />
           </svg>
           <span>Performance Analytics</span>
+        </button>
+
+        <button class="nav-item" data-view="history">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+            <circle cx="10" cy="10" r="6.75" />
+            <path d="M10 6.5V10l2.5 1.75" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Attempt History</span>
+          <span class="nav-count" id="sidebarHistoryCount">0 Runs</span>
         </button>
 
         <button class="nav-item" data-view="materials">
@@ -175,17 +542,46 @@
             <span>Submit Exam</span>
           </button>
 
-          <div class="profile-chip">
-            <div class="profile-meta">
-              <span class="profile-name">CCNA candidate</span>
-              <span class="profile-sub" id="profileSubText">Labs: 0/6 &bull; Qs: 0/100</span>
-            </div>
-            <div class="avatar-ring" title="Overall Exam Progress">
-              <svg class="ring-svg" viewBox="0 0 44 44">
-                <circle class="ring-track" cx="22" cy="22" r="19" />
-                <circle id="avatarRingArc" class="ring-progress" cx="22" cy="22" r="19" stroke-dasharray="119.38" stroke-dashoffset="119.38" />
-              </svg>
-              <div class="avatar-inner">CC</div>
+          <div class="profile-menu-wrap" id="profileMenuWrap">
+            <button type="button" class="profile-chip profile-chip-btn" id="profileMenuBtn" aria-haspopup="menu" aria-expanded="false" title="Account, Personalization &amp; History">
+              <div class="profile-meta">
+                <span class="profile-name" id="profileDisplayName">CCNA Candidate</span>
+                <span class="profile-sub" id="profileSubText">Labs: 0/6 &bull; Qs: 0/100</span>
+              </div>
+              <div class="avatar-ring" title="Overall Exam Progress">
+                <svg class="ring-svg" viewBox="0 0 44 44">
+                  <circle class="ring-track" cx="22" cy="22" r="19" />
+                  <circle id="avatarRingArc" class="ring-progress" cx="22" cy="22" r="19" stroke-dasharray="119.38" stroke-dashoffset="119.38" />
+                </svg>
+                <div class="avatar-inner" id="avatarInner">CC</div>
+                <img class="avatar-img hidden" id="avatarImg" alt="Profile avatar" referrerpolicy="no-referrer" />
+              </div>
+            </button>
+
+            <div class="profile-dropdown hidden" id="profileDropdown" role="menu">
+              <div class="profile-dd-head">
+                <strong id="ddUserName">CCNA Candidate</strong>
+                <span id="ddUserEmail" class="profile-dd-email">guest@local.device</span>
+                <div class="profile-dd-badges">
+                  <span class="profile-provider-pill" id="ddProviderPill">Guest</span>
+                  <span class="profile-sync-pill" id="ddSyncStatus">Local storage</span>
+                </div>
+              </div>
+              <div class="profile-dd-actions">
+                <button type="button" class="profile-dd-item" id="ddEditProfileBtn" role="menuitem">
+                  <span>✨ Profile &amp; Personalization</span>
+                </button>
+                <button type="button" class="profile-dd-item" id="ddHistoryBtn" role="menuitem">
+                  <span>🕘 Attempt History</span>
+                </button>
+                <button type="button" class="profile-dd-item" id="ddSyncNowBtn" role="menuitem">
+                  <span>☁️ Sync Cloud Data</span>
+                </button>
+                <div class="profile-dd-sep"></div>
+                <button type="button" class="profile-dd-item danger" id="ddSignOutBtn" role="menuitem">
+                  <span>↪ Sign Out / Switch Account</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -594,10 +990,18 @@
       <section class="page-view view-section hidden" id="view-dashboard">
         <div class="page-header-row">
           <div>
-            <h1 class="page-h1">CCNA 200-301 Exam Simulator Dashboard</h1>
-            <p class="page-sub">Each exam starts with 6 randomized Cisco Packet Tracer-style labs (from a 45-lab pool) followed by 100 blueprint-weighted CCNA questions — including 12–15 interactive Drag-and-Drop items (from 1,500 MCQs + 48 Drag-and-Drops).</p>
+            <div class="dash-welcome-meta">
+              <span class="domain-badge" id="dashAccountBadge">Personal Workspace</span>
+              <span class="lab-badge hidden" id="dashCountdownPill">CCNA Exam Countdown</span>
+            </div>
+            <h1 class="page-h1" id="dashGreetingTitle" style="margin-top:6px;">Welcome back, CCNA Candidate</h1>
+            <p class="page-sub" id="dashGreetingSub">Each exam starts with 6 randomized Cisco Packet Tracer-style labs followed by 100 blueprint-weighted CCNA questions — all attempts are recorded to your personal history.</p>
           </div>
-          <button class="btn btn-primary" id="dashStartExamBtn">Start Fresh Exam (6 Labs → 100 Qs)</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button class="btn btn-secondary" id="dashEditProfileBtn">Personalize</button>
+            <button class="btn btn-secondary" id="dashViewHistoryBtn">Attempt History</button>
+            <button class="btn btn-primary" id="dashStartExamBtn">Start Fresh Exam (6 Labs → 100 Qs)</button>
+          </div>
         </div>
 
         <div class="kpi-grid">
@@ -631,8 +1035,13 @@
           </div>
 
           <div class="panel card-pad">
-            <h2 class="card-h2">Recent Exam Attempts</h2>
-            <p class="card-desc">Your graded 6-lab + 100-question sessions saved locally.</p>
+            <div class="page-header-row" style="margin-bottom:8px;">
+              <div>
+                <h2 class="card-h2">Recent Exam Attempts</h2>
+                <p class="card-desc" style="margin-bottom:0;">Your latest Mock, Proctored, and Section attempts.</p>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="dashSeeAllHistoryBtn">View All &rarr;</button>
+            </div>
             <div id="recentHistoryList" class="history-list"></div>
           </div>
         </div>
@@ -900,6 +1309,69 @@
         </div>
       </section>
 
+      <!-- VIEW 4B: ATTEMPT HISTORY -->
+      <section class="page-view view-section hidden" id="view-history" aria-label="Exam Attempt History">
+        <div class="page-header-row">
+          <div>
+            <h1 class="page-h1">Exam Attempt History</h1>
+            <p class="page-sub" id="historySyncSubtitle">Track every Mock Exam, Real CCNA Proctored Exam, and Section Exam attempt with domain breakdowns and score progression.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary" id="historyExportBtn">Export JSON</button>
+            <button type="button" class="btn btn-primary" id="historyNewExamBtn">Start New Mock Exam &rarr;</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Recorded Attempts</span>
+            <strong class="kpi-val text-cisco" id="histKpiTotal">0</strong>
+            <span class="kpi-sub" id="histKpiBreakdown">0 Mock &bull; 0 Proctored &bull; 0 Section</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Pass Rate (&ge; 825)</span>
+            <strong class="kpi-val text-green" id="histKpiPassRate">—</strong>
+            <span class="kpi-sub" id="histKpiPassSub">Cisco CCNA passing threshold: 825</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Best Scaled Score</span>
+            <strong class="kpi-val" id="histKpiBest">—</strong>
+            <span class="kpi-sub" id="histKpiBestMeta">Highest attempt across all modes</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Average Score</span>
+            <strong class="kpi-val" id="histKpiAvg">—</strong>
+            <span class="kpi-sub" id="histKpiTargetMeta">Target goal: 825 / 1000</span>
+          </div>
+        </div>
+
+        <div class="panel card-pad" style="margin-bottom:14px;">
+          <div class="page-header-row" style="margin-bottom:10px;">
+            <div>
+              <h2 class="card-h2">Score Progression Trend</h2>
+              <p class="card-desc" style="margin-bottom:0;">Chronological scaled scores (300–1000) compared against the 825 CCNA passing line.</p>
+            </div>
+            <span class="lab-badge">Pass Target: 825</span>
+          </div>
+          <div class="history-trend-chart" id="historyTrendChart"></div>
+        </div>
+
+        <div class="panel card-pad">
+          <div class="history-toolbar">
+            <div class="drawer-filters" id="historyFilterChips">
+              <button type="button" class="filter-chip active" data-hfilter="all">All Attempts</button>
+              <button type="button" class="filter-chip" data-hfilter="mock">Mock Exams</button>
+              <button type="button" class="filter-chip" data-hfilter="proctor">Real Proctored</button>
+              <button type="button" class="filter-chip" data-hfilter="section">Section Exams</button>
+              <button type="button" class="filter-chip" data-hfilter="passed">Passed (&ge;825)</button>
+              <button type="button" class="filter-chip" data-hfilter="review">Needs Review</button>
+            </div>
+            <span class="history-meta" id="historyListCount">0 attempts shown</span>
+          </div>
+          <div id="fullHistoryList" class="history-cards-list"></div>
+        </div>
+      </section>
+
       <!-- VIEW 5: STUDY MATERIALS (Interactive 12-Topic CCNA 200-301 Study Hub + Dedicated Topic Pages) -->
       <section class="page-view view-section hidden" id="view-materials" aria-label="CCNA 200-301 Study Materials Hub">
         <!-- Sub-View A: Study Topics Hub -->
@@ -952,6 +1424,19 @@
           <div>
             <h1 class="page-h1">Simulator Settings</h1>
             <p class="page-sub">Control exam strictness, study hints, and saved local history.</p>
+          </div>
+        </div>
+        <div class="panel card-pad" style="max-width: 680px; margin-bottom: 14px;">
+          <div class="setting-row" style="border-bottom: none; padding-bottom: 0;">
+            <div>
+              <strong id="settingsAccountName">Account &amp; Personalization</strong>
+              <p class="card-desc" id="settingsAccountEmail">Signed in as Guest (Local browser storage)</p>
+              <span class="profile-sync-pill" id="settingsSyncBadge" style="margin-top:4px;display:inline-flex;">Local Storage</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="settingsOpenProfileBtn">Edit Profile</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="settingsSignOutBtn">Sign Out</button>
+            </div>
           </div>
         </div>
         <div class="panel card-pad" style="max-width: 680px;">
@@ -1021,6 +1506,92 @@
         </div>
       </div>
 
+      <!-- Profile & Personalization Modal -->
+      <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileModalTitle">
+        <div class="modal-card" style="max-width: 580px;">
+          <div class="modal-header">
+            <div>
+              <span class="domain-badge">PERSONALIZATION</span>
+              <h2 id="profileModalTitle" class="exam-title" style="margin-top:6px;">Profile &amp; Study Preferences</h2>
+            </div>
+            <button type="button" class="icon-btn" id="closeProfileModalBtn" title="Close">✕</button>
+          </div>
+          <form id="profileForm">
+            <div class="modal-body profile-modal-body">
+              <div class="prof-grid-2">
+                <div class="prof-field">
+                  <label for="profDisplayName">Display Name</label>
+                  <input type="text" id="profDisplayName" class="prof-input" maxlength="60" placeholder="Your name" required />
+                </div>
+                <div class="prof-field">
+                  <label for="profTargetDate">Target CCNA Exam Date</label>
+                  <input type="date" id="profTargetDate" class="prof-input" />
+                </div>
+              </div>
+
+              <div class="prof-grid-3">
+                <div class="prof-field">
+                  <label for="profTargetScore">Target Score (700–1000)</label>
+                  <input type="number" id="profTargetScore" class="prof-input" min="700" max="1000" step="5" value="850" />
+                </div>
+                <div class="prof-field">
+                  <label for="profDailyGoal">Daily Goal (Questions)</label>
+                  <input type="number" id="profDailyGoal" class="prof-input" min="5" max="300" step="5" value="30" />
+                </div>
+                <div class="prof-field">
+                  <label for="profPreferredMode">Default Mode</label>
+                  <select id="profPreferredMode" class="prof-input">
+                    <option value="study">Study Mode</option>
+                    <option value="exam">Strict Exam Mode</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="prof-field">
+                <label>Workspace Accent Theme</label>
+                <div class="prof-swatch-row" id="profAccentThemes">
+                  <button type="button" class="theme-pill active" data-theme="cisco"><span class="swatch-dot" style="background:#00bceb;"></span>Cisco Cyan</button>
+                  <button type="button" class="theme-pill" data-theme="indigo"><span class="swatch-dot" style="background:#6366f1;"></span>Indigo Pulse</button>
+                  <button type="button" class="theme-pill" data-theme="emerald"><span class="swatch-dot" style="background:#10b981;"></span>Emerald Net</button>
+                  <button type="button" class="theme-pill" data-theme="violet"><span class="swatch-dot" style="background:#a855f7;"></span>Violet Lab</button>
+                  <button type="button" class="theme-pill" data-theme="amber"><span class="swatch-dot" style="background:#f59e0b;"></span>Amber Pro</button>
+                </div>
+              </div>
+
+              <div class="prof-field">
+                <label>Avatar Badge Color (when no Google photo)</label>
+                <div class="prof-color-row" id="profAvatarColors">
+                  <button type="button" class="color-dot active" data-color="linear-gradient(135deg,#049fd9,#1d4ed8)" style="background:linear-gradient(135deg,#049fd9,#1d4ed8)" aria-label="Cisco Blue"></button>
+                  <button type="button" class="color-dot" data-color="linear-gradient(135deg,#5e6eff,#4338ca)" style="background:linear-gradient(135deg,#5e6eff,#4338ca)" aria-label="Indigo"></button>
+                  <button type="button" class="color-dot" data-color="linear-gradient(135deg,#10b981,#047857)" style="background:linear-gradient(135deg,#10b981,#047857)" aria-label="Emerald"></button>
+                  <button type="button" class="color-dot" data-color="linear-gradient(135deg,#a855f7,#6d28d9)" style="background:linear-gradient(135deg,#a855f7,#6d28d9)" aria-label="Violet"></button>
+                  <button type="button" class="color-dot" data-color="linear-gradient(135deg,#f97316,#c2410c)" style="background:linear-gradient(135deg,#f97316,#c2410c)" aria-label="Orange"></button>
+                  <button type="button" class="color-dot" data-color="linear-gradient(135deg,#ec4899,#be185d)" style="background:linear-gradient(135deg,#ec4899,#be185d)" aria-label="Rose"></button>
+                </div>
+              </div>
+
+              <div class="prof-data-box">
+                <div class="prof-import-guest hidden" id="profImportGuestRow">
+                  <span>Previous local/guest attempts found on this device.</span>
+                  <button type="button" class="btn btn-secondary btn-sm" id="profImportGuestBtn">Import into My Account</button>
+                </div>
+                <div class="prof-backup-row">
+                  <button type="button" class="btn btn-secondary btn-sm" id="profExportJsonBtn">Export Backup (JSON)</button>
+                  <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                    Import Backup (JSON)
+                    <input type="file" id="profImportJsonInput" accept="application/json" style="display:none;" />
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" id="profCancelBtn">Cancel</button>
+              <button type="submit" class="btn btn-primary" id="profSaveBtn">Save Preferences</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
       <!-- Exam Submission Score Modal -->
       <div class="modal-backdrop hidden" id="scoreModal" role="dialog" aria-modal="true" aria-labelledby="scoreModalTitle">
         <div class="modal-card">
@@ -1064,6 +1635,7 @@
   <script src="data/labs_enterprise.js?v=15"></script>
   <script src="data/labs_ip_addressing.js?v=33"></script>
   <script src="data/study_materials.js?v=33"></script>
-  <script src="app.js?v=31"></script>
+  <script src="auth-client.bundle.js?v=1"></script>
+  <script src="app.js?v=32"></script>
 </body>
 </html>

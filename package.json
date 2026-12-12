@@ -1,0 +1,18 @@
+{
+  "name": "ccna-200-301-simulator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CCNA 200-301 Exam & Cisco Packet Tracer Lab Simulator with Netlify Identity & Attempt History",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13",
+    "@netlify/functions": "^7.0.0",
+    "@netlify/identity": "^2.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

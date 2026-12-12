@@ -5,9 +5,34 @@
   const BLUEPRINT = window.CCNA_BLUEPRINT || [];
   const HISTORY_KEY = "ccna_200_301_exam_history_v1";
   const PROCTOR_HISTORY_KEY = "ccna_200_301_proctored_history_v1";
+  const SECTION_HISTORY_KEY = "ccna_200_301_section_history_v1";
+  const PROFILE_PREFS_KEY = "ccna_200_301_profile_prefs_v1";
   const SEEN_Q_KEY = "ccna_200_301_seen_questions_v3";
   const SEEN_DD_KEY = "ccna_200_301_seen_dragdrops_v1";
   const SEEN_LAB_KEY = "ccna_200_301_seen_labs_v3";
+
+  let activeUserId = "guest";
+  let activeAuthUser = null;
+  let cloudSyncTimer = null;
+  let cloudSyncSuspended = false;
+
+  function scopedKey(baseKey, uid = activeUserId) {
+    if (!uid || uid === "guest") return baseKey;
+    return `ccna_u_${uid}_${baseKey}`;
+  }
+
+  function scheduleCloudSync() {
+    if (cloudSyncSuspended) return;
+    if (!activeAuthUser || activeAuthUser.source !== "netlify") return;
+    if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = setTimeout(() => {
+      syncCurrentUserToCloud(false);
+    }, 900);
+  }
+
+  function makeAttemptId(prefix) {
+    return `${prefix}_${Date.now()}_${Math.floor(cryptoRandFloat() * 1e6)}`;
+  }
 
   function cryptoRandFloat() {
     if (window.crypto && window.crypto.getRandomValues) {
@@ -29,7 +54,7 @@
 
   function loadIdSet(key) {
     try {
-      const arr = JSON.parse(localStorage.getItem(key) || "[]");
+      const arr = JSON.parse(localStorage.getItem(scopedKey(key)) || "[]");
       return new Set(Array.isArray(arr) ? arr : []);
     } catch {
       return new Set();
@@ -38,7 +63,8 @@
 
   function saveIdSet(key, setObj) {
     try {
-      localStorage.setItem(key, JSON.stringify([...setObj]));
+      localStorage.setItem(scopedKey(key), JSON.stringify([...setObj]));
+      scheduleCloudSync();
     } catch {
       // ignore storage errors
     }
@@ -250,33 +276,80 @@
     if (state.ptDeviceTab === "cli") el.cliHiddenInput.focus();
   }
 
-  function loadHistory() {
+  function loadHistory(uid = activeUserId) {
     try {
-      return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      return JSON.parse(localStorage.getItem(scopedKey(HISTORY_KEY, uid)) || "[]");
     } catch {
       return [];
     }
   }
 
-  function saveHistory(items) {
+  function saveHistory(items, uid = activeUserId) {
     try {
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, 20)));
+      localStorage.setItem(scopedKey(HISTORY_KEY, uid), JSON.stringify(items.slice(0, 60)));
+      scheduleCloudSync();
     } catch {
       // ignore storage errors
     }
   }
 
-  function loadProctorHistory() {
+  function loadProctorHistory(uid = activeUserId) {
     try {
-      return JSON.parse(localStorage.getItem(PROCTOR_HISTORY_KEY) || "[]");
+      return JSON.parse(localStorage.getItem(scopedKey(PROCTOR_HISTORY_KEY, uid)) || "[]");
     } catch {
       return [];
     }
   }
 
-  function saveProctorHistory(items) {
+  function saveProctorHistory(items, uid = activeUserId) {
     try {
-      localStorage.setItem(PROCTOR_HISTORY_KEY, JSON.stringify(items.slice(0, 20)));
+      localStorage.setItem(scopedKey(PROCTOR_HISTORY_KEY, uid), JSON.stringify(items.slice(0, 60)));
+      scheduleCloudSync();
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function loadSectionHistory(uid = activeUserId) {
+    try {
+      return JSON.parse(localStorage.getItem(scopedKey(SECTION_HISTORY_KEY, uid)) || "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  function saveSectionHistory(items, uid = activeUserId) {
+    try {
+      localStorage.setItem(scopedKey(SECTION_HISTORY_KEY, uid), JSON.stringify(items.slice(0, 100)));
+      scheduleCloudSync();
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  const DEFAULT_PROFILE_PREFS = {
+    displayName: "",
+    avatarColor: "linear-gradient(135deg,#049fd9,#1d4ed8)",
+    targetExamDate: "",
+    targetScore: 850,
+    dailyGoal: 30,
+    accentTheme: "cisco",
+    preferredMode: "study",
+  };
+
+  function loadProfilePrefs(uid = activeUserId) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(scopedKey(PROFILE_PREFS_KEY, uid)) || "{}");
+      return { ...DEFAULT_PROFILE_PREFS, ...(parsed && typeof parsed === "object" ? parsed : {}) };
+    } catch {
+      return { ...DEFAULT_PROFILE_PREFS };
+    }
+  }
+
+  function saveProfilePrefs(prefs, uid = activeUserId) {
+    try {
+      localStorage.setItem(scopedKey(PROFILE_PREFS_KEY, uid), JSON.stringify(prefs));
+      scheduleCloudSync();
     } catch {
       // ignore storage errors
     }
@@ -2771,12 +2844,16 @@
     const scaledScore = Math.round(300 + combinedRatio * 700);
     const passed = !terminatedByProctor && scaledScore >= 825;
 
+    const elapsedSec = Math.max(0, 2 * 3600 - state.secondsRemaining);
+    const nowIso = new Date().toISOString();
     if (isProctor) {
-      const elapsedSec = Math.max(0, 2 * 3600 - state.secondsRemaining);
       const pHist = loadProctorHistory();
       pHist.unshift({
+        id: makeAttemptId("proctor"),
+        type: "proctor",
         attempt: pHist.length + 1,
         date: new Date().toLocaleString(),
+        isoDate: nowIso,
         scaledScore,
         passed,
         terminated: terminatedByProctor,
@@ -2793,18 +2870,24 @@
     } else {
       const hist = loadHistory();
       hist.unshift({
+        id: makeAttemptId("mock"),
+        type: "mock",
         attempt: state.attemptNumber,
         date: new Date().toLocaleString(),
+        isoDate: nowIso,
         scaledScore,
         passed,
         correctMcq,
         totalQ: qTotal,
         labsSolved,
         labsTotal,
+        timeUsed: formatTime(elapsedSec),
+        studyMode: state.studyMode,
         sectionBreakdown,
       });
       saveHistory(hist);
     }
+    updateHistoryBadges();
 
     if (isProctor && terminatedByProctor) {
       el.modalResultBadge.textContent = `TERMINATED — SECURITY LOCKOUT (${state.proctorViolations}/${state.proctorMaxViolations} VIOLATIONS)`;
@@ -2879,11 +2962,14 @@
       restorePracticeSession();
       switchView("real-exam");
       renderRealExamLobby();
+      renderDashboard();
+      renderAttemptHistory();
     } else {
       renderQuestion();
       renderLab();
       renderDashboard();
       renderAnalytics();
+      renderAttemptHistory();
     }
   }
 
@@ -2901,16 +2987,42 @@
     const kpiSubEl = document.getElementById("kpiPoolSub");
     if (kpiSubEl) kpiSubEl.textContent = `${QUESTION_POOL.length.toLocaleString()} MCQs + ${DRAG_DROP_POOL.length} Drag & Drops (12–15/exam)`;
 
-    const hist = loadHistory();
-    document.getElementById("kpiAttempts").textContent = String(hist.length);
-    if (hist.length > 0) {
-      const best = Math.max(...hist.map((h) => h.scaledScore));
-      const passes = hist.filter((h) => h.passed).length;
+    const allAttempts = getCombinedAttempts();
+    const prefs = loadProfilePrefs();
+    const displayName = getEffectiveDisplayName();
+    const firstName = displayName.split(/\s+/)[0] || "Candidate";
+    const greetTitleEl = document.getElementById("dashGreetingTitle");
+    if (greetTitleEl) greetTitleEl.textContent = `Welcome back, ${firstName}`;
+    const acctBadgeEl = document.getElementById("dashAccountBadge");
+    if (acctBadgeEl) {
+      acctBadgeEl.textContent = getProviderBadgeLabel();
+    }
+    const cdPill = document.getElementById("dashCountdownPill");
+    if (cdPill) {
+      if (prefs.targetExamDate) {
+        const diffDays = Math.ceil((new Date(`${prefs.targetExamDate}T00:00:00`).getTime() - Date.now()) / 86400000);
+        cdPill.classList.remove("hidden");
+        if (diffDays > 0) {
+          cdPill.textContent = `${diffDays} day${diffDays === 1 ? "" : "s"} until CCNA Exam (${prefs.targetExamDate})`;
+        } else if (diffDays === 0) {
+          cdPill.textContent = `Exam Day Today! Target: ${prefs.targetScore}/1000`;
+        } else {
+          cdPill.textContent = `Target Date: ${prefs.targetExamDate}`;
+        }
+      } else {
+        cdPill.classList.add("hidden");
+      }
+    }
+
+    document.getElementById("kpiAttempts").textContent = String(allAttempts.length);
+    if (allAttempts.length > 0) {
+      const best = Math.max(...allAttempts.map((h) => h.scaledScore));
+      const passes = allAttempts.filter((h) => h.passed).length;
       document.getElementById("kpiBestScore").textContent = `${best} / 1000`;
-      document.getElementById("kpiPassRate").textContent = `${passes}/${hist.length} passing attempts (≥825)`;
+      document.getElementById("kpiPassRate").textContent = `${passes}/${allAttempts.length} passing attempts (≥825) • Target ${prefs.targetScore}`;
     } else {
       document.getElementById("kpiBestScore").textContent = "—";
-      document.getElementById("kpiPassRate").textContent = "Submit an exam to record your score";
+      document.getElementById("kpiPassRate").textContent = `Target score: ${prefs.targetScore} / 1000 — submit an exam to begin`;
     }
 
     document.getElementById("blueprintTable").innerHTML = BLUEPRINT.map((b) => {
@@ -2928,23 +3040,29 @@
     }).join("");
 
     const histEl = document.getElementById("recentHistoryList");
-    if (hist.length === 0) {
-      histEl.innerHTML = `<div class="history-row"><div><strong>No submitted attempts yet</strong><div class="history-meta">Finish the 6 Packet Tracer labs + 100 questions and click "Submit Exam".</div></div></div>`;
+    if (allAttempts.length === 0) {
+      histEl.innerHTML = `<div class="history-row"><div><strong>No submitted attempts yet</strong><div class="history-meta">Finish a Mock Exam, Real CCNA Proctored Exam, or Section Exam to record your attempt history.</div></div></div>`;
     } else {
-      histEl.innerHTML = hist
+      histEl.innerHTML = allAttempts
         .slice(0, 6)
-        .map(
-          (h) => `
+        .map((h) => {
+          const modeLabel = h.type === "proctor" ? "Proctored" : h.type === "section" ? "Section" : "Mock";
+          const detailLine =
+            h.type === "section"
+              ? `${escapeHtml(h.sectionName || h.sectionCode || "Domain")} &bull; ${h.correctMcq}/${h.totalQ} Qs (${h.pct ?? Math.round((h.correctMcq / Math.max(1, h.totalQ)) * 100)}%)`
+              : `Labs: ${h.labsSolved}/${h.labsTotal} &bull; Qs: ${h.correctMcq}/${h.totalQ || 100}`;
+          return `
         <div class="history-row">
           <div>
-            <strong>Attempt #${h.attempt} &mdash; ${h.scaledScore} / 1000</strong>
-            <div class="history-meta">${h.date} &bull; Labs: ${h.labsSolved}/${h.labsTotal} &bull; MCQ: ${h.correctMcq}/100</div>
+            <strong><span class="attempt-mode-pill ${h.type}" style="margin-right:6px;">${modeLabel}</span>${h.scaledScore} / 1000</strong>
+            <div class="history-meta">${escapeHtml(h.date || "")} &bull; ${detailLine}</div>
           </div>
           <span class="pass-pill ${h.passed ? "pass" : "fail"}">${h.passed ? "PASS" : "REVIEW"}</span>
-        </div>`
-        )
+        </div>`;
+        })
         .join("");
     }
+    updateHistoryBadges();
   }
 
   function renderLabCatalog() {
@@ -3040,6 +3158,7 @@
     if (viewName === "virtual-labs") renderLabCatalog();
     if (viewName === "materials") renderStudyMaterialsHub(true);
     if (viewName === "analytics") renderAnalytics();
+    if (viewName === "history") renderAttemptHistory();
   }
 
   // ============================================================================
@@ -3352,15 +3471,21 @@
   });
 
   document.getElementById("clearHistoryBtn").addEventListener("click", () => {
-    localStorage.removeItem(HISTORY_KEY);
+    localStorage.removeItem(scopedKey(HISTORY_KEY));
+    localStorage.removeItem(scopedKey(PROCTOR_HISTORY_KEY));
+    localStorage.removeItem(scopedKey(SECTION_HISTORY_KEY));
+    scheduleCloudSync();
     renderDashboard();
-    showToast("Cleared saved exam history.");
+    renderRealExamLobby();
+    renderAttemptHistory();
+    showToast("Cleared saved exam history for your account.");
   });
 
   document.getElementById("resetDeckBtn").addEventListener("click", () => {
-    localStorage.removeItem(SEEN_Q_KEY);
-    localStorage.removeItem(SEEN_DD_KEY);
-    localStorage.removeItem(SEEN_LAB_KEY);
+    localStorage.removeItem(scopedKey(SEEN_Q_KEY));
+    localStorage.removeItem(scopedKey(SEEN_DD_KEY));
+    localStorage.removeItem(scopedKey(SEEN_LAB_KEY));
+    scheduleCloudSync();
     updateUnseenDeckLabel();
     showToast(`Unseen ${QUESTION_POOL.length.toLocaleString()}-MCQ, ${DRAG_DROP_POOL.length}-Drag & Drop & ${LAB_POOL.length}-lab deck reset! Click 'New Exam' for a fresh draw.`);
   });
@@ -3383,18 +3508,19 @@
     })),
   ];
 
-  function loadBankProgress() {
+  function loadBankProgress(uid = activeUserId) {
     try {
-      const obj = JSON.parse(localStorage.getItem(BANK_PROGRESS_KEY) || "{}");
+      const obj = JSON.parse(localStorage.getItem(scopedKey(BANK_PROGRESS_KEY, uid)) || "{}");
       return obj && typeof obj === "object" ? obj : {};
     } catch {
       return {};
     }
   }
 
-  function saveBankProgress(obj) {
+  function saveBankProgress(obj, uid = activeUserId) {
     try {
-      localStorage.setItem(BANK_PROGRESS_KEY, JSON.stringify(obj));
+      localStorage.setItem(scopedKey(BANK_PROGRESS_KEY, uid), JSON.stringify(obj));
+      scheduleCloudSync();
     } catch {
       // ignore storage errors
     }
@@ -4570,6 +4696,35 @@
     const topWeak = [...wrongBySub.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6);
+
+    // Record Section Exam attempt into unified attempt history
+    const secHist = loadSectionHistory();
+    secHist.unshift({
+      id: makeAttemptId("section"),
+      type: "section",
+      attempt: secHist.length + 1,
+      sectionCode: ex.sectionCode,
+      sectionName: getDomainNameByCode(ex.sectionCode),
+      mode: ex.mode,
+      date: new Date().toLocaleString(),
+      isoDate: new Date().toISOString(),
+      scaledScore: scaled,
+      passed,
+      correctMcq: correctCount,
+      totalQ: total,
+      pct,
+      mcqRight,
+      mcqTotal,
+      multiRight,
+      multiTotal,
+      ddRight,
+      ddTotal,
+      weakTopics: topWeak.map(([sub, cnt]) => ({ subtopic: sub, missed: cnt })),
+    });
+    saveSectionHistory(secHist);
+    updateHistoryBadges();
+    renderDashboard();
+    renderAttemptHistory();
 
     const submitBtn = document.getElementById("secExamSubmitBtn");
     if (submitBtn) submitBtn.disabled = true;
@@ -6334,8 +6489,981 @@
     document.body.appendChild(backdrop);
   });
 
-  // Boot Exam -> Part 1: Lab 1 of 6 (Cisco Packet Tracer)
-  startNewExam(true);
-  renderRealExamLobby();
-  renderStudyMaterialsHub(true);
+  // ============================================================================
+  // AUTHENTICATION GATE, PERSONALIZATION, CLOUD SYNC & UNIFIED ATTEMPT HISTORY
+  // ============================================================================
+  let historyFilter = "all";
+  let expandedAttemptIds = new Set();
+  let authUiMode = "login"; // "login" | "signup" | "forgot" | "recovery" | "invite"
+  let pendingInviteToken = null;
+  let hasBootedWorkspace = false;
+
+  function getEffectiveDisplayName() {
+    const prefs = loadProfilePrefs();
+    if (prefs.displayName && prefs.displayName.trim()) return prefs.displayName.trim();
+    if (activeAuthUser && activeAuthUser.name) return activeAuthUser.name;
+    return "CCNA Candidate";
+  }
+
+  function getInitials(name) {
+    const parts = String(name || "CC")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    return (parts[0] || "CC").slice(0, 2).toUpperCase();
+  }
+
+  function getProviderBadgeLabel() {
+    if (!activeAuthUser || activeAuthUser.source === "guest") return "Guest Mode (Local)";
+    if (activeAuthUser.source === "local") return "Local Account";
+    if (activeAuthUser.provider === "google") return "Google Account";
+    if (activeAuthUser.provider === "github") return "GitHub Account";
+    return "Netlify Account";
+  }
+
+  function getCombinedAttempts(uid = activeUserId) {
+    const mocks = loadHistory(uid).map((h, i) => ({
+      ...h,
+      id: h.id || `mock_legacy_${i}_${h.attempt || 0}`,
+      type: "mock",
+      sortTs: h.isoDate ? Date.parse(h.isoDate) : Date.parse(h.date) || (100000 - i),
+    }));
+    const proctors = loadProctorHistory(uid).map((h, i) => ({
+      ...h,
+      id: h.id || `proctor_legacy_${i}_${h.attempt || 0}`,
+      type: "proctor",
+      sortTs: h.isoDate ? Date.parse(h.isoDate) : Date.parse(h.date) || (100000 - i),
+    }));
+    const sections = loadSectionHistory(uid).map((h, i) => ({
+      ...h,
+      id: h.id || `section_legacy_${i}_${h.attempt || 0}`,
+      type: "section",
+      sortTs: h.isoDate ? Date.parse(h.isoDate) : Date.parse(h.date) || (100000 - i),
+    }));
+    return [...mocks, ...proctors, ...sections].sort((a, b) => (b.sortTs || 0) - (a.sortTs || 0));
+  }
+
+  function updateHistoryBadges() {
+    const total = getCombinedAttempts().length;
+    const badge = document.getElementById("sidebarHistoryCount");
+    if (badge) badge.textContent = `${total} Run${total === 1 ? "" : "s"}`;
+  }
+
+  function applyPersonalizationToUI() {
+    const prefs = loadProfilePrefs();
+    const displayName = getEffectiveDisplayName();
+    const email = (activeAuthUser && activeAuthUser.email) || "guest@local.device";
+    const avatarUrl = (activeAuthUser && activeAuthUser.avatarUrl) || "";
+    const isCloud = Boolean(activeAuthUser && activeAuthUser.source === "netlify");
+
+    // Workspace Accent Theme
+    if (prefs.accentTheme && prefs.accentTheme !== "cisco") {
+      document.body.dataset.accent = prefs.accentTheme;
+    } else {
+      delete document.body.dataset.accent;
+    }
+
+    // Topbar Profile Chip
+    const nameEl = document.getElementById("profileDisplayName");
+    if (nameEl) nameEl.textContent = displayName;
+
+    const avatarInner = document.getElementById("avatarInner");
+    const avatarImg = document.getElementById("avatarImg");
+    if (avatarInner) {
+      avatarInner.textContent = getInitials(displayName);
+      avatarInner.style.background = prefs.avatarColor || DEFAULT_PROFILE_PREFS.avatarColor;
+    }
+    if (avatarImg && avatarInner) {
+      if (avatarUrl) {
+        avatarImg.src = avatarUrl;
+        avatarImg.classList.remove("hidden");
+        avatarInner.classList.add("hidden");
+        avatarImg.onerror = () => {
+          avatarImg.classList.add("hidden");
+          avatarInner.classList.remove("hidden");
+        };
+      } else {
+        avatarImg.classList.add("hidden");
+        avatarInner.classList.remove("hidden");
+      }
+    }
+
+    // Dropdown metadata
+    const ddName = document.getElementById("ddUserName");
+    const ddEmail = document.getElementById("ddUserEmail");
+    const ddProv = document.getElementById("ddProviderPill");
+    const ddSync = document.getElementById("ddSyncStatus");
+    const ddSyncBtn = document.getElementById("ddSyncNowBtn");
+    const ddSignOutBtn = document.getElementById("ddSignOutBtn");
+    if (ddName) ddName.textContent = displayName;
+    if (ddEmail) ddEmail.textContent = email;
+    if (ddProv) ddProv.textContent = getProviderBadgeLabel();
+    if (ddSync) {
+      ddSync.textContent = isCloud ? "Cloud synced" : "Local storage";
+      ddSync.classList.toggle("local", !isCloud);
+    }
+    if (ddSyncBtn) ddSyncBtn.classList.toggle("hidden", !isCloud);
+    if (ddSignOutBtn) {
+      ddSignOutBtn.textContent =
+        activeAuthUser && activeAuthUser.source === "guest"
+          ? "↪ Sign In with Google / Account"
+          : "↪ Sign Out / Switch Account";
+    }
+
+    // Settings Account Card
+    const setName = document.getElementById("settingsAccountName");
+    const setEmail = document.getElementById("settingsAccountEmail");
+    const setBadge = document.getElementById("settingsSyncBadge");
+    const setSignOut = document.getElementById("settingsSignOutBtn");
+    if (setName) setName.textContent = `${displayName} (${getProviderBadgeLabel()})`;
+    if (setEmail) setEmail.textContent = email;
+    if (setBadge) {
+      setBadge.textContent = isCloud ? "Netlify Cloud Sync Active" : "Saved Locally on This Browser";
+      setBadge.classList.toggle("local", !isCloud);
+    }
+    if (setSignOut) {
+      setSignOut.textContent =
+        activeAuthUser && activeAuthUser.source === "guest" ? "Sign In" : "Sign Out";
+    }
+
+    // History page sync subtitle
+    const histSub = document.getElementById("historySyncSubtitle");
+    if (histSub) {
+      histSub.textContent = isCloud
+        ? `Cloud-synced history for ${displayName} (${email}) — accessible across all your devices.`
+        : `Personal attempt history for ${displayName} — Mock, Real Proctored, and Section exams saved on this browser.`;
+    }
+  }
+
+  function buildUserSyncPayload() {
+    return {
+      version: 1,
+      updatedAt: new Date().toISOString(),
+      profile: loadProfilePrefs(),
+      history: loadHistory(),
+      proctorHistory: loadProctorHistory(),
+      sectionHistory: loadSectionHistory(),
+      seenQ: [...loadIdSet(SEEN_Q_KEY)],
+      seenDD: [...loadIdSet(SEEN_DD_KEY)],
+      seenLab: [...loadIdSet(SEEN_LAB_KEY)],
+      bankProgress: loadBankProgress(),
+      bankBookmarks: [...loadIdSet(BANK_BOOKMARKS_KEY)],
+    };
+  }
+
+  function mergeAttemptLists(localArr, cloudArr, maxLen) {
+    const byKey = new Map();
+    const add = (item) => {
+      if (!item || typeof item !== "object") return;
+      const key = item.id || `${item.type || "m"}_${item.date}_${item.scaledScore}_${item.attempt}`;
+      if (!byKey.has(key)) byKey.set(key, item);
+    };
+    (Array.isArray(cloudArr) ? cloudArr : []).forEach(add);
+    (Array.isArray(localArr) ? localArr : []).forEach(add);
+    return [...byKey.values()]
+      .sort((a, b) => {
+        const ta = a.isoDate ? Date.parse(a.isoDate) : Date.parse(a.date) || 0;
+        const tb = b.isoDate ? Date.parse(b.isoDate) : Date.parse(b.date) || 0;
+        return tb - ta;
+      })
+      .slice(0, maxLen);
+  }
+
+  async function syncCurrentUserToCloud(notifyUser = false) {
+    if (!window.NetCertAuth || !activeAuthUser || activeAuthUser.source !== "netlify") return false;
+    const ddSync = document.getElementById("ddSyncStatus");
+    if (ddSync) ddSync.textContent = "Syncing…";
+    const ok = await window.NetCertAuth.saveCloudData(buildUserSyncPayload());
+    if (ddSync) ddSync.textContent = ok ? "Cloud synced" : "Sync pending";
+    if (notifyUser) {
+      showToast(ok ? "Profile & attempt history synced to cloud." : "Cloud sync unavailable right now (saved locally).");
+    }
+    return ok;
+  }
+
+  async function hydrateFromCloudIfAvailable() {
+    if (!window.NetCertAuth || !activeAuthUser || activeAuthUser.source !== "netlify") return;
+    const cloud = await window.NetCertAuth.fetchCloudData();
+    if (!cloud || typeof cloud !== "object") {
+      // Seed cloud with any initial profile prefs
+      scheduleCloudSync();
+      return;
+    }
+
+    cloudSyncSuspended = true;
+    try {
+      if (cloud.profile && typeof cloud.profile === "object") {
+        const mergedPrefs = { ...loadProfilePrefs(), ...cloud.profile };
+        saveProfilePrefs(mergedPrefs);
+      }
+      saveHistory(mergeAttemptLists(loadHistory(), cloud.history, 60));
+      saveProctorHistory(mergeAttemptLists(loadProctorHistory(), cloud.proctorHistory, 60));
+      saveSectionHistory(mergeAttemptLists(loadSectionHistory(), cloud.sectionHistory, 100));
+
+      const mergedSeenQ = new Set([...loadIdSet(SEEN_Q_KEY), ...(cloud.seenQ || [])]);
+      const mergedSeenDD = new Set([...loadIdSet(SEEN_DD_KEY), ...(cloud.seenDD || [])]);
+      const mergedSeenLab = new Set([...loadIdSet(SEEN_LAB_KEY), ...(cloud.seenLab || [])]);
+      const mergedBookmarks = new Set([...loadIdSet(BANK_BOOKMARKS_KEY), ...(cloud.bankBookmarks || [])]);
+      saveIdSet(SEEN_Q_KEY, mergedSeenQ);
+      saveIdSet(SEEN_DD_KEY, mergedSeenDD);
+      saveIdSet(SEEN_LAB_KEY, mergedSeenLab);
+      saveIdSet(BANK_BOOKMARKS_KEY, mergedBookmarks);
+
+      if (cloud.bankProgress && typeof cloud.bankProgress === "object") {
+        saveBankProgress({ ...cloud.bankProgress, ...loadBankProgress() });
+      }
+    } finally {
+      cloudSyncSuspended = false;
+    }
+  }
+
+  function reloadScopedUserState() {
+    secState.progress = loadBankProgress();
+    secState.bookmarks = loadIdSet(BANK_BOOKMARKS_KEY);
+    state.attemptNumber = loadHistory().length + 1;
+
+    const prefs = loadProfilePrefs();
+    const wantStudy = prefs.preferredMode !== "exam";
+    if (!state.proctorLocked) {
+      state.studyMode = wantStudy;
+      const toggle = document.getElementById("studyModeToggle");
+      if (toggle) toggle.checked = wantStudy;
+      if (el.modeStatusLabel) {
+        el.modeStatusLabel.textContent = state.submitted
+          ? "Graded"
+          : state.studyMode
+          ? "Active (Study)"
+          : "Active (Strict)";
+      }
+    }
+
+    applyPersonalizationToUI();
+    updateUnseenDeckLabel();
+    updateHistoryBadges();
+    renderDashboard();
+    renderRealExamLobby();
+    renderAttemptHistory();
+  }
+
+  // ============================================================================
+  // ATTEMPT HISTORY VIEW RENDERER
+  // ============================================================================
+  function renderAttemptHistory() {
+    const all = getCombinedAttempts();
+    const prefs = loadProfilePrefs();
+    const mockCount = all.filter((a) => a.type === "mock").length;
+    const procCount = all.filter((a) => a.type === "proctor").length;
+    const secCount = all.filter((a) => a.type === "section").length;
+
+    const kpiTotal = document.getElementById("histKpiTotal");
+    const kpiBreak = document.getElementById("histKpiBreakdown");
+    const kpiPass = document.getElementById("histKpiPassRate");
+    const kpiPassSub = document.getElementById("histKpiPassSub");
+    const kpiBest = document.getElementById("histKpiBest");
+    const kpiBestMeta = document.getElementById("histKpiBestMeta");
+    const kpiAvg = document.getElementById("histKpiAvg");
+    const kpiTargetMeta = document.getElementById("histKpiTargetMeta");
+
+    if (kpiTotal) kpiTotal.textContent = String(all.length);
+    if (kpiBreak) kpiBreak.textContent = `${mockCount} Mock • ${procCount} Proctored • ${secCount} Section`;
+    if (kpiTargetMeta) kpiTargetMeta.textContent = `Personal target: ${prefs.targetScore || 825} / 1000`;
+
+    if (all.length > 0) {
+      const passedCount = all.filter((a) => a.passed).length;
+      const passPct = Math.round((passedCount / all.length) * 100);
+      const bestItem = all.reduce((best, cur) => (cur.scaledScore > best.scaledScore ? cur : best), all[0]);
+      const avgScore = Math.round(all.reduce((sum, a) => sum + (Number(a.scaledScore) || 0), 0) / all.length);
+
+      if (kpiPass) kpiPass.textContent = `${passPct}%`;
+      if (kpiPassSub) kpiPassSub.textContent = `${passedCount} passed out of ${all.length} attempt${all.length === 1 ? "" : "s"}`;
+      if (kpiBest) kpiBest.textContent = `${bestItem.scaledScore} / 1000`;
+      if (kpiBestMeta) {
+        const modeLbl = bestItem.type === "proctor" ? "Proctored" : bestItem.type === "section" ? "Section" : "Mock";
+        kpiBestMeta.textContent = `${modeLbl} • ${bestItem.date || ""}`;
+      }
+      if (kpiAvg) kpiAvg.textContent = `${avgScore} / 1000`;
+    } else {
+      if (kpiPass) kpiPass.textContent = "—";
+      if (kpiPassSub) kpiPassSub.textContent = "Cisco CCNA passing threshold: 825";
+      if (kpiBest) kpiBest.textContent = "—";
+      if (kpiBestMeta) kpiBestMeta.textContent = "Submit any exam to record your best score";
+      if (kpiAvg) kpiAvg.textContent = "—";
+    }
+
+    // Score Progression Chart (chronological, latest 16 attempts)
+    const chartEl = document.getElementById("historyTrendChart");
+    if (chartEl) {
+      if (all.length === 0) {
+        chartEl.innerHTML = `<div class="history-meta" style="margin:auto;padding:24px 0;">Complete your first Mock, Proctored, or Section exam to see your score progression chart.</div>`;
+      } else {
+        const recent = all.slice(0, 16).reverse();
+        const passLineBottomPx = Math.round(((825 - 300) / 700) * 112) + 26;
+        const bars = recent
+          .map((item, idx) => {
+            const clamped = Math.max(300, Math.min(1000, Number(item.scaledScore) || 300));
+            const heightPct = Math.max(8, Math.round(((clamped - 300) / 700) * 100));
+            const shortMode = item.type === "proctor" ? "PRO" : item.type === "section" ? "SEC" : "MCK";
+            return `
+              <div class="trend-col" title="${escapeHtml(item.date || "")} — ${clamped}/1000">
+                <span class="trend-val">${clamped}</span>
+                <div class="trend-bar-wrap">
+                  <div class="trend-bar ${item.passed ? "pass" : "fail"}" style="height:${heightPct}%"></div>
+                </div>
+                <span class="trend-lbl">${shortMode} #${idx + 1}</span>
+              </div>
+            `;
+          })
+          .join("");
+        chartEl.innerHTML = `<div class="history-pass-line" style="bottom:${passLineBottomPx}px;"><span>Pass 825</span></div>${bars}`;
+      }
+    }
+
+    // Filtered Attempt List
+    const filtered = all.filter((a) => {
+      if (historyFilter === "mock") return a.type === "mock";
+      if (historyFilter === "proctor") return a.type === "proctor";
+      if (historyFilter === "section") return a.type === "section";
+      if (historyFilter === "passed") return Boolean(a.passed);
+      if (historyFilter === "review") return !a.passed;
+      return true;
+    });
+
+    const countEl = document.getElementById("historyListCount");
+    if (countEl) countEl.textContent = `${filtered.length} attempt${filtered.length === 1 ? "" : "s"} shown`;
+
+    const listEl = document.getElementById("fullHistoryList");
+    if (!listEl) return;
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div class="history-row"><div><strong>No matching attempts</strong><div class="history-meta">Try another filter or complete an exam to populate your history.</div></div></div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered
+      .map((item) => {
+        const isExpanded = expandedAttemptIds.has(item.id);
+        const modeLabel =
+          item.type === "proctor"
+            ? "Real Proctored"
+            : item.type === "section"
+            ? "Section Exam"
+            : "Mock Exam";
+        const titleText =
+          item.type === "section"
+            ? `${item.sectionName || item.sectionCode || "Domain"} (${item.mode === "study" ? "Study" : "Strict"})`
+            : `Attempt #${item.attempt || 1}`;
+        const statsMeta =
+          item.type === "section"
+            ? `${item.correctMcq}/${item.totalQ} Correct (${item.pct ?? Math.round((item.correctMcq / Math.max(1, item.totalQ)) * 100)}%)`
+            : `Labs: ${item.labsSolved}/${item.labsTotal || 6} • Q&A: ${item.correctMcq}/${item.totalQ || 100}${item.timeUsed ? ` • Time: ${item.timeUsed}` : ""}`;
+        const integrityTag =
+          item.type === "proctor"
+            ? item.terminated
+              ? `<span class="pass-pill fail">LOCKOUT (${item.violations || 3}/3)</span>`
+              : item.violations > 0
+              ? `<span class="lab-badge">${item.violations} Violation(s)</span>`
+              : `<span class="pass-pill pass">Clean Proctor</span>`
+            : "";
+
+        let detailsHtml = "";
+        if (isExpanded) {
+          if (Array.isArray(item.sectionBreakdown) && item.sectionBreakdown.length > 0) {
+            const bars = item.sectionBreakdown
+              .map(
+                (s) => `
+              <div class="bp-row">
+                <div class="bp-top">
+                  <span><strong>${escapeHtml(s.name)}</strong> (${s.weight}%)</span>
+                  <span class="mono">${s.correct}/${s.total} (${s.pct}%)</span>
+                </div>
+                <div class="bp-bar-track">
+                  <div class="bp-bar-fill ${s.pct >= 80 ? "good" : s.pct < 60 ? "warn" : ""}" style="width:${s.pct}%"></div>
+                </div>
+              </div>`
+              )
+              .join("");
+            detailsHtml = `<div class="attempt-details"><div class="blueprint-list">${bars}</div></div>`;
+          } else if (item.type === "section") {
+            const weak = Array.isArray(item.weakTopics) && item.weakTopics.length
+              ? `<div style="margin-top:8px;font-size:12.4px;color:#cbd5e1;"><strong>Topics to Review:</strong> ${item.weakTopics
+                  .map((w) => `${escapeHtml(w.subtopic)} (${w.missed} missed)`)
+                  .join(" • ")}</div>`
+              : `<div style="margin-top:8px;font-size:12.4px;color:#86efac;"><strong>100% Mastery!</strong> Zero missed subtopics in this section attempt.</div>`;
+            detailsHtml = `
+              <div class="attempt-details">
+                <div class="sec-type-pills">
+                  <span class="sec-mini-pill">Single-Choice: ${item.mcqRight || 0}/${item.mcqTotal || 0}</span>
+                  <span class="sec-mini-pill">Multi-Select: ${item.multiRight || 0}/${item.multiTotal || 0}</span>
+                  <span class="sec-mini-pill">Drag &amp; Drop: ${item.ddRight || 0}/${item.ddTotal || 0}</span>
+                </div>
+                ${weak}
+              </div>`;
+          }
+        }
+
+        return `
+          <div class="attempt-card" data-attempt-id="${escapeHtml(item.id)}" data-attempt-type="${escapeHtml(item.type)}">
+            <div class="attempt-card-top">
+              <div class="attempt-card-left">
+                <div class="attempt-title-row">
+                  <span class="attempt-mode-pill ${escapeHtml(item.type)}">${modeLabel}</span>
+                  <strong>${escapeHtml(titleText)}</strong>
+                  ${integrityTag}
+                </div>
+                <div class="history-meta">${escapeHtml(item.date || "")} &bull; ${escapeHtml(statsMeta)}</div>
+              </div>
+              <div class="attempt-card-right">
+                <span class="attempt-score-big ${item.passed ? "text-green" : "text-orange"}">${item.scaledScore} / 1000</span>
+                <span class="pass-pill ${item.passed ? "pass" : "fail"}">${item.passed ? "PASS" : "REVIEW"}</span>
+                <button type="button" class="btn btn-secondary btn-sm attempt-toggle-btn">${isExpanded ? "Hide Details" : "View Breakdown"}</button>
+                <button type="button" class="icon-btn attempt-delete-btn" title="Delete attempt">✕</button>
+              </div>
+            </div>
+            ${detailsHtml}
+          </div>`;
+      })
+      .join("");
+  }
+
+  function deleteAttemptById(id, type) {
+    if (type === "mock") {
+      const next = loadHistory().filter((h, i) => (h.id || `mock_legacy_${i}_${h.attempt || 0}`) !== id);
+      saveHistory(next);
+    } else if (type === "proctor") {
+      const next = loadProctorHistory().filter((h, i) => (h.id || `proctor_legacy_${i}_${h.attempt || 0}`) !== id);
+      saveProctorHistory(next);
+    } else if (type === "section") {
+      const next = loadSectionHistory().filter((h, i) => (h.id || `section_legacy_${i}_${h.attempt || 0}`) !== id);
+      saveSectionHistory(next);
+    }
+    expandedAttemptIds.delete(id);
+    updateHistoryBadges();
+    renderDashboard();
+    renderRealExamLobby();
+    renderAttemptHistory();
+    showToast("Attempt removed from history.");
+  }
+
+  function exportUserBackupJson() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      account: {
+        name: getEffectiveDisplayName(),
+        email: (activeAuthUser && activeAuthUser.email) || "guest@local.device",
+      },
+      ...buildUserSyncPayload(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `netcertlab-history-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast("Exported profile & attempt history JSON.");
+  }
+
+  // ============================================================================
+  // PROFILE & PERSONALIZATION MODAL LOGIC
+  // ============================================================================
+  let modalSelectedTheme = "cisco";
+  let modalSelectedAvatarColor = DEFAULT_PROFILE_PREFS.avatarColor;
+
+  function hasGuestDataToImport() {
+    if (!activeAuthUser || activeAuthUser.source === "guest") return false;
+    return getCombinedAttempts("guest").length > 0;
+  }
+
+  function openProfileModal() {
+    closeProfileDropdown();
+    const prefs = loadProfilePrefs();
+    document.getElementById("profDisplayName").value = getEffectiveDisplayName();
+    document.getElementById("profTargetDate").value = prefs.targetExamDate || "";
+    document.getElementById("profTargetScore").value = prefs.targetScore || 850;
+    document.getElementById("profDailyGoal").value = prefs.dailyGoal || 30;
+    document.getElementById("profPreferredMode").value = prefs.preferredMode || "study";
+
+    modalSelectedTheme = prefs.accentTheme || "cisco";
+    modalSelectedAvatarColor = prefs.avatarColor || DEFAULT_PROFILE_PREFS.avatarColor;
+
+    document.querySelectorAll("#profAccentThemes .theme-pill").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.theme === modalSelectedTheme);
+    });
+    document.querySelectorAll("#profAvatarColors .color-dot").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.color === modalSelectedAvatarColor);
+    });
+
+    const importRow = document.getElementById("profImportGuestRow");
+    if (importRow) importRow.classList.toggle("hidden", !hasGuestDataToImport());
+
+    document.getElementById("profileModal")?.classList.remove("hidden");
+  }
+
+  function closeProfileModal() {
+    document.getElementById("profileModal")?.classList.add("hidden");
+  }
+
+  function closeProfileDropdown() {
+    document.getElementById("profileDropdown")?.classList.add("hidden");
+    document.getElementById("profileMenuBtn")?.setAttribute("aria-expanded", "false");
+  }
+
+  // ============================================================================
+  // LOGIN GATE CONTROLLER
+  // ============================================================================
+  function showAuthAlert(type, htmlMessage) {
+    const box = document.getElementById("authAlertBox");
+    if (!box) return;
+    if (!htmlMessage) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    box.className = `auth-alert ${type || "info"}`;
+    box.innerHTML = htmlMessage;
+  }
+
+  function setAuthUiMode(mode) {
+    authUiMode = mode;
+    showAuthAlert("", "");
+    const titleEl = document.getElementById("authModeTitle");
+    const subEl = document.getElementById("authModeSub");
+    const nameField = document.getElementById("authNameField");
+    const emailField = document.getElementById("authEmailField");
+    const pwField = document.getElementById("authPasswordField");
+    const pwInput = document.getElementById("authPasswordInput");
+    const forgotRow = document.getElementById("authForgotRow");
+    const submitBtn = document.getElementById("authSubmitBtn");
+    const dividerRow = document.getElementById("authDividerRow");
+    const dividerText = document.getElementById("authDividerText");
+    const socialRow = document.getElementById("authSocialRow");
+    const switchPrompt = document.getElementById("authSwitchPrompt");
+    const switchBtn = document.getElementById("authSwitchBtn");
+
+    nameField.classList.toggle("hidden", mode !== "signup" && mode !== "invite");
+    emailField.classList.toggle("hidden", mode === "recovery" || mode === "invite");
+    pwField.classList.toggle("hidden", mode === "forgot");
+    forgotRow.classList.toggle("hidden", mode !== "login");
+
+    const showSocial = mode === "login" || mode === "signup";
+    dividerRow.classList.toggle("hidden", !showSocial);
+    socialRow.classList.toggle("hidden", !showSocial);
+
+    if (mode === "login") {
+      titleEl.textContent = "Welcome Back";
+      subEl.textContent = "Please login to your account";
+      submitBtn.textContent = "Login";
+      dividerText.textContent = "or Login with";
+      switchPrompt.textContent = "Don't have an account?";
+      switchBtn.textContent = "Create account";
+      pwInput.placeholder = "Password";
+      pwInput.autocomplete = "current-password";
+    } else if (mode === "signup") {
+      titleEl.textContent = "Create Account";
+      subEl.textContent = "Start tracking your CCNA 200-301 exam progress";
+      submitBtn.textContent = "Create Account";
+      dividerText.textContent = "or Sign up with";
+      switchPrompt.textContent = "Already have an account?";
+      switchBtn.textContent = "Login";
+      pwInput.placeholder = "Create Password (min. 6 chars)";
+      pwInput.autocomplete = "new-password";
+    } else if (mode === "forgot") {
+      titleEl.textContent = "Reset Password";
+      subEl.textContent = "Enter your email to receive a reset link";
+      submitBtn.textContent = "Send Reset Link";
+      switchPrompt.textContent = "Remember your password?";
+      switchBtn.textContent = "Back to Login";
+    } else if (mode === "recovery") {
+      titleEl.textContent = "Set New Password";
+      subEl.textContent = "Choose a new password for your account";
+      submitBtn.textContent = "Update Password";
+      switchPrompt.textContent = "";
+      switchBtn.textContent = "Cancel";
+      pwInput.placeholder = "New Password (min. 6 chars)";
+      pwInput.autocomplete = "new-password";
+    } else if (mode === "invite") {
+      titleEl.textContent = "Accept Invitation";
+      subEl.textContent = "Set your name and password to activate your account";
+      submitBtn.textContent = "Activate Account";
+      switchPrompt.textContent = "";
+      switchBtn.textContent = "Back to Login";
+      pwInput.placeholder = "Choose Password (min. 6 chars)";
+      pwInput.autocomplete = "new-password";
+    }
+  }
+
+  function showAuthGate() {
+    document.getElementById("authGate")?.classList.remove("hidden");
+    document.getElementById("appShell")?.classList.add("hidden");
+  }
+
+  async function enterAppForUser(user) {
+    activeAuthUser = user;
+    activeUserId = (user && user.id) || "guest";
+
+    document.getElementById("authGate")?.classList.add("hidden");
+    document.getElementById("appShell")?.classList.remove("hidden");
+
+    // Pull cloud data if Netlify user before refreshing views
+    await hydrateFromCloudIfAvailable();
+    reloadScopedUserState();
+
+    if (!hasBootedWorkspace) {
+      hasBootedWorkspace = true;
+      startNewExam(true);
+      renderRealExamLobby();
+      renderStudyMaterialsHub(true);
+    } else {
+      startNewExam(true);
+    }
+    switchView("dashboard");
+  }
+
+  // Bind Auth Gate Events
+  document.getElementById("authTogglePwBtn")?.addEventListener("click", () => {
+    const input = document.getElementById("authPasswordInput");
+    const btn = document.getElementById("authTogglePwBtn");
+    if (!input || !btn) return;
+    const revealing = input.type === "password";
+    input.type = revealing ? "text" : "password";
+    btn.innerHTML = revealing
+      ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`
+      : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C7 20 2.73 16.11 1 12c.74-1.73 1.88-3.36 3.31-4.69M9.9 4.24A10.94 10.94 0 0 1 12 4c5 0 9.27 3.89 11 8a11.05 11.05 0 0 1-2.16 3.19M1 1l22 22"/></svg>`;
+  });
+
+  document.getElementById("authSwitchBtn")?.addEventListener("click", () => {
+    setAuthUiMode(authUiMode === "login" ? "signup" : "login");
+  });
+
+  document.getElementById("authForgotBtn")?.addEventListener("click", () => {
+    setAuthUiMode("forgot");
+  });
+
+  document.getElementById("authForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!window.NetCertAuth) return;
+    const submitBtn = document.getElementById("authSubmitBtn");
+    const nameVal = document.getElementById("authNameInput")?.value || "";
+    const emailVal = document.getElementById("authEmailInput")?.value || "";
+    const pwVal = document.getElementById("authPasswordInput")?.value || "";
+
+    showAuthAlert("", "");
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      if (authUiMode === "login") {
+        const user = await window.NetCertAuth.loginWithEmail(emailVal, pwVal);
+        await enterAppForUser(user);
+      } else if (authUiMode === "signup") {
+        const res = await window.NetCertAuth.signupWithEmail(emailVal, pwVal, nameVal);
+        if (res.needsConfirmation) {
+          showAuthAlert(
+            "success",
+            `Confirmation email sent to <strong>${escapeHtml(emailVal)}</strong>. Click the link in your inbox to activate your account, then log in.`
+          );
+          setAuthUiMode("login");
+        } else if (res.user) {
+          await enterAppForUser(res.user);
+        }
+      } else if (authUiMode === "forgot") {
+        await window.NetCertAuth.requestRecovery(emailVal);
+        showAuthAlert(
+          "success",
+          `Password reset email sent to <strong>${escapeHtml(emailVal)}</strong>. Check your inbox and follow the link.`
+        );
+      } else if (authUiMode === "recovery") {
+        const user = await window.NetCertAuth.finishPasswordReset(pwVal);
+        await enterAppForUser(user);
+        showToast("Password updated successfully.");
+      } else if (authUiMode === "invite" && pendingInviteToken) {
+        const user = await window.NetCertAuth.finishInvite(pendingInviteToken, pwVal, nameVal);
+        pendingInviteToken = null;
+        await enterAppForUser(user);
+        showToast("Account activated!");
+      }
+    } catch (err) {
+      showAuthAlert("error", escapeHtml(err && err.message ? err.message : "Authentication failed."));
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  document.getElementById("authGoogleBtn")?.addEventListener("click", () => {
+    if (!window.NetCertAuth) return;
+    try {
+      window.NetCertAuth.loginWithGoogle();
+    } catch (err) {
+      const dashUrl = err.dashboardUrl || window.NetCertAuth.dashboardUrl;
+      showAuthAlert(
+        "info",
+        `${escapeHtml(err.message)} <br/><a href="${escapeHtml(dashUrl)}" target="_blank" rel="noopener noreferrer">Open Netlify Identity Settings &rarr;</a>`
+      );
+    }
+  });
+
+  document.getElementById("authGithubBtn")?.addEventListener("click", () => {
+    if (!window.NetCertAuth) return;
+    try {
+      window.NetCertAuth.loginWithProvider("github");
+    } catch (err) {
+      showAuthAlert("error", escapeHtml(err.message || "GitHub login unavailable."));
+    }
+  });
+
+  document.getElementById("authGuestBtn")?.addEventListener("click", async () => {
+    if (!window.NetCertAuth) return;
+    const guest = window.NetCertAuth.signInAsGuest();
+    await enterAppForUser(guest);
+  });
+
+  // Topbar Profile Dropdown & Navigation Bindings
+  document.getElementById("profileMenuBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const dd = document.getElementById("profileDropdown");
+    const btn = document.getElementById("profileMenuBtn");
+    if (!dd || !btn) return;
+    const opening = dd.classList.contains("hidden");
+    dd.classList.toggle("hidden", !opening);
+    btn.setAttribute("aria-expanded", opening ? "true" : "false");
+  });
+
+  document.addEventListener("click", (e) => {
+    const wrap = document.getElementById("profileMenuWrap");
+    if (wrap && !wrap.contains(e.target)) {
+      closeProfileDropdown();
+    }
+  });
+
+  document.getElementById("ddEditProfileBtn")?.addEventListener("click", openProfileModal);
+  document.getElementById("dashEditProfileBtn")?.addEventListener("click", openProfileModal);
+  document.getElementById("settingsOpenProfileBtn")?.addEventListener("click", openProfileModal);
+
+  document.getElementById("ddHistoryBtn")?.addEventListener("click", () => {
+    closeProfileDropdown();
+    switchView("history");
+  });
+  document.getElementById("dashViewHistoryBtn")?.addEventListener("click", () => switchView("history"));
+  document.getElementById("dashSeeAllHistoryBtn")?.addEventListener("click", () => switchView("history"));
+
+  document.getElementById("ddSyncNowBtn")?.addEventListener("click", async () => {
+    closeProfileDropdown();
+    await syncCurrentUserToCloud(true);
+  });
+
+  async function handleSignOut() {
+    closeProfileDropdown();
+    if (state.proctorLocked) {
+      showToast("Finish or submit the active proctored exam before signing out.");
+      return;
+    }
+    if (window.NetCertAuth) {
+      await window.NetCertAuth.signOut();
+    }
+    activeAuthUser = null;
+    activeUserId = "guest";
+    delete document.body.dataset.accent;
+    setAuthUiMode("login");
+    showAuthGate();
+  }
+
+  document.getElementById("ddSignOutBtn")?.addEventListener("click", handleSignOut);
+  document.getElementById("settingsSignOutBtn")?.addEventListener("click", handleSignOut);
+
+  // Profile Modal Controls
+  document.getElementById("closeProfileModalBtn")?.addEventListener("click", closeProfileModal);
+  document.getElementById("profCancelBtn")?.addEventListener("click", closeProfileModal);
+  document.getElementById("profileModal")?.addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) closeProfileModal();
+  });
+
+  document.getElementById("profAccentThemes")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".theme-pill");
+    if (!btn) return;
+    modalSelectedTheme = btn.dataset.theme || "cisco";
+    document.querySelectorAll("#profAccentThemes .theme-pill").forEach((b) => {
+      b.classList.toggle("active", b === btn);
+    });
+  });
+
+  document.getElementById("profAvatarColors")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".color-dot");
+    if (!btn) return;
+    modalSelectedAvatarColor = btn.dataset.color || DEFAULT_PROFILE_PREFS.avatarColor;
+    document.querySelectorAll("#profAvatarColors .color-dot").forEach((b) => {
+      b.classList.toggle("active", b === btn);
+    });
+  });
+
+  document.getElementById("profileForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const displayName = (document.getElementById("profDisplayName").value || "").trim() || "CCNA Candidate";
+    const targetExamDate = document.getElementById("profTargetDate").value || "";
+    const targetScore = Math.max(700, Math.min(1000, Number(document.getElementById("profTargetScore").value) || 850));
+    const dailyGoal = Math.max(5, Math.min(300, Number(document.getElementById("profDailyGoal").value) || 30));
+    const preferredMode = document.getElementById("profPreferredMode").value === "exam" ? "exam" : "study";
+
+    const nextPrefs = {
+      displayName,
+      avatarColor: modalSelectedAvatarColor,
+      targetExamDate,
+      targetScore,
+      dailyGoal,
+      accentTheme: modalSelectedTheme,
+      preferredMode,
+    };
+    saveProfilePrefs(nextPrefs);
+    if (window.NetCertAuth && activeAuthUser) {
+      await window.NetCertAuth.updateUserProfile({ displayName, accentTheme: modalSelectedTheme });
+    }
+    reloadScopedUserState();
+    closeProfileModal();
+    showToast("Personalization preferences saved.");
+  });
+
+  document.getElementById("profImportGuestBtn")?.addEventListener("click", () => {
+    if (!activeAuthUser || activeAuthUser.source === "guest") return;
+    saveHistory(mergeAttemptLists(loadHistory(), loadHistory("guest"), 60));
+    saveProctorHistory(mergeAttemptLists(loadProctorHistory(), loadProctorHistory("guest"), 60));
+    saveSectionHistory(mergeAttemptLists(loadSectionHistory(), loadSectionHistory("guest"), 100));
+    const mergedProgress = { ...loadBankProgress("guest"), ...loadBankProgress() };
+    saveBankProgress(mergedProgress);
+    reloadScopedUserState();
+    document.getElementById("profImportGuestRow")?.classList.add("hidden");
+    showToast("Imported local/guest attempts into your account!");
+  });
+
+  document.getElementById("profExportJsonBtn")?.addEventListener("click", exportUserBackupJson);
+  document.getElementById("historyExportBtn")?.addEventListener("click", exportUserBackupJson);
+
+  document.getElementById("profImportJsonInput")?.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || "{}"));
+        if (parsed.profile) saveProfilePrefs({ ...loadProfilePrefs(), ...parsed.profile });
+        if (Array.isArray(parsed.history)) saveHistory(mergeAttemptLists(loadHistory(), parsed.history, 60));
+        if (Array.isArray(parsed.proctorHistory)) saveProctorHistory(mergeAttemptLists(loadProctorHistory(), parsed.proctorHistory, 60));
+        if (Array.isArray(parsed.sectionHistory)) saveSectionHistory(mergeAttemptLists(loadSectionHistory(), parsed.sectionHistory, 100));
+        if (parsed.bankProgress) saveBankProgress({ ...parsed.bankProgress, ...loadBankProgress() });
+        reloadScopedUserState();
+        showToast("Imported backup into your account.");
+      } catch {
+        showToast("Invalid JSON backup file.");
+      } finally {
+        e.target.value = "";
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  // Attempt History View Controls
+  document.getElementById("historyFilterChips")?.addEventListener("click", (e) => {
+    const chip = e.target.closest(".filter-chip");
+    if (!chip) return;
+    historyFilter = chip.dataset.hfilter || "all";
+    document.querySelectorAll("#historyFilterChips .filter-chip").forEach((c) => {
+      c.classList.toggle("active", c === chip);
+    });
+    renderAttemptHistory();
+  });
+
+  document.getElementById("fullHistoryList")?.addEventListener("click", (e) => {
+    const card = e.target.closest(".attempt-card");
+    if (!card) return;
+    const id = card.dataset.attemptId;
+    const type = card.dataset.attemptType;
+    if (e.target.closest(".attempt-toggle-btn")) {
+      if (expandedAttemptIds.has(id)) expandedAttemptIds.delete(id);
+      else expandedAttemptIds.add(id);
+      renderAttemptHistory();
+      return;
+    }
+    if (e.target.closest(".attempt-delete-btn")) {
+      deleteAttemptById(id, type);
+    }
+  });
+
+  document.getElementById("historyNewExamBtn")?.addEventListener("click", () => {
+    startNewExam(false);
+    switchView("mock-exams");
+  });
+
+  // Boot Authentication & Workspace
+  async function bootApplication() {
+    if (!window.NetCertAuth) {
+      // Fallback if auth bundle missing
+      document.getElementById("authGate")?.classList.add("hidden");
+      document.getElementById("appShell")?.classList.remove("hidden");
+      startNewExam(true);
+      renderRealExamLobby();
+      renderStudyMaterialsHub(true);
+      return;
+    }
+
+    const authState = await window.NetCertAuth.init();
+
+    // Render OAuth provider buttons dynamically from getSettings()
+    const githubBtn = document.getElementById("authGithubBtn");
+    if (githubBtn) {
+      githubBtn.classList.toggle("hidden", !authState.providers.github);
+    }
+
+    const envNote = document.getElementById("authEnvBadge");
+    if (envNote) {
+      if (authState.identityAvailable) {
+        envNote.textContent = authState.providers.google
+          ? "Secured by Netlify Identity • Google OAuth Ready"
+          : "Netlify Identity Active • Enable Google OAuth in Netlify Dashboard for 1-click Google sign-in";
+      } else if (authState.isLocal) {
+        envNote.textContent =
+          "Local Preview Mode • Email accounts & Guest save locally. Google Sign-In activates automatically on Netlify deploy.";
+      } else {
+        envNote.textContent =
+          "Enable Netlify Identity & Google OAuth in your Netlify Dashboard to activate cloud Google accounts.";
+      }
+    }
+
+    // Handle Identity URL hash callbacks (invite, recovery, email confirmation, email change)
+    const cb = authState.pendingCallback;
+    if (cb) {
+      if (cb.type === "invite" && cb.token) {
+        pendingInviteToken = cb.token;
+        setAuthUiMode("invite");
+        showAuthGate();
+        showAuthAlert("info", "You were invited! Set your display name and password to finish creating your account.");
+        return;
+      }
+      if (cb.type === "recovery") {
+        setAuthUiMode("recovery");
+        showAuthGate();
+        showAuthAlert("info", "Recovery link verified. Please enter a new password below.");
+        return;
+      }
+      if (cb.type === "error") {
+        setAuthUiMode("login");
+        showAuthGate();
+        showAuthAlert("error", escapeHtml(cb.message || "Authentication link expired or invalid."));
+        return;
+      }
+    }
+
+    if (authState.currentUser) {
+      await enterAppForUser(authState.currentUser);
+      if (cb && cb.type === "email_change") {
+        showToast(`Email updated to ${authState.currentUser.email}.`);
+      } else if (cb && cb.type === "confirmation") {
+        showToast("Email confirmed! Welcome to NetCertLab.");
+      }
+    } else {
+      setAuthUiMode("login");
+      showAuthGate();
+    }
+  }
+
+  bootApplication();
 })();

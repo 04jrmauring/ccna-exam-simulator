@@ -52,21 +52,6 @@
       explanation: "Late collisions and CRC errors on an Ethernet link within 100m indicate a duplex mismatch (half-duplex vs. full-duplex)."
     },
     {
-      id: "Q-1004",
-      sectionCode: "1.0",
-      section: "1.0 Network Fundamentals",
-      subtopic: "Virtualization",
-      stem: "How do application containers differ fundamentally from traditional virtual machines (VMs) in an enterprise data center architecture?",
-      options: [
-        { key: "A", text: "Containers require a Type 1 bare-metal hypervisor to schedule CPU instructions" },
-        { key: "B", text: "Containers virtualize physical hardware devices including BIOS and NICs for each instance" },
-        { key: "C", text: "Containers share the host operating system kernel while isolating user-space processes" },
-        { key: "D", text: "Containers consume significantly more disk space because each includes a full guest OS" }
-      ],
-      correct: "C",
-      explanation: "Containers virtualize at the OS layer, sharing the host kernel while isolating user-space processes without full guest OS overhead."
-    },
-    {
       id: "Q-1005",
       sectionCode: "1.0",
       section: "1.0 Network Fundamentals",
@@ -290,21 +275,6 @@
       ],
       correct: "B",
       explanation: "In Spine-Leaf fabrics, every Leaf connects to every Spine (full bipartite mesh), ensuring deterministic 2-hop east-west latency."
-    },
-    {
-      id: "Q-1020",
-      sectionCode: "1.0",
-      section: "1.0 Network Fundamentals",
-      subtopic: "IPv4 Addressing",
-      stem: "Which IPv4 address block is reserved by RFC 1918 for private internal enterprise networks?",
-      options: [
-        { key: "A", text: "172.16.0.0/12" },
-        { key: "B", text: "169.254.0.0/16" },
-        { key: "C", text: "192.0.2.0/24" },
-        { key: "D", text: "100.64.0.0/10" }
-      ],
-      correct: "A",
-      explanation: "RFC 1918 private blocks are 10.0.0.0/8, 172.16.0.0/12, and 192.168.0.0/16."
     },
 
     // =========================================================================
@@ -1268,21 +1238,6 @@
       explanation: "IPsec ESP (IP protocol 50) provides encryption, integrity, and authentication; AH provides integrity/authentication only."
     },
     {
-      id: "Q-1084",
-      sectionCode: "5.0",
-      section: "5.0 Security Fundamentals",
-      subtopic: "NetSec Fundamentals",
-      stem: "Which type of social engineering attack targets high-profile executives or senior financial officers with customized fraudulent emails?",
-      options: [
-        { key: "A", text: "Whaling" },
-        { key: "B", text: "Vishing" },
-        { key: "C", text: "Tailgating" },
-        { key: "D", text: "Watering hole attack" }
-      ],
-      correct: "A",
-      explanation: "Whaling is a targeted spear-phishing attack aimed specifically at senior executives or high-value individuals."
-    },
-    {
       id: "Q-1085",
       sectionCode: "5.0",
       section: "5.0 Security Fundamentals",
@@ -1452,21 +1407,6 @@
       explanation: "The Control Plane runs routing protocols (OSPF, EIGRP, BGP) and STP to build forwarding tables; the Data Plane forwards packets."
     },
     {
-      id: "Q-1096",
-      sectionCode: "6.0",
-      section: "6.0 Automation and Programmability",
-      subtopic: "REST APIs",
-      stem: "Which HTTP status code range indicates that a REST API request was successfully received, understood, and accepted by the controller?",
-      options: [
-        { key: "A", text: "200–299 (2xx)" },
-        { key: "B", text: "300–399 (3xx)" },
-        { key: "C", text: "400–499 (4xx)" },
-        { key: "D", text: "500–599 (5xx)" }
-      ],
-      correct: "A",
-      explanation: "HTTP 2xx status codes (e.g., 200 OK, 201 Created, 204 No Content) confirm successful API execution."
-    },
-    {
       id: "Q-1097",
       sectionCode: "6.0",
       section: "6.0 Automation and Programmability",
@@ -1511,21 +1451,6 @@
       correct: "B",
       explanation: "SDN centralizes control-plane intelligence into a controller (Cisco DNA Center) while switches execute programmable data forwarding."
     },
-    {
-      id: "Q-1100",
-      sectionCode: "6.0",
-      section: "6.0 Automation and Programmability",
-      subtopic: "Network Automation",
-      stem: "What does the property of idempotency mean in configuration management tools like Ansible and Terraform?",
-      options: [
-        { key: "A", text: "Running the same playbook or configuration multiple times produces the exact same end state without unintended duplicate changes" },
-        { key: "B", text: "Each execution generates a randomized VLAN ID to prevent collisions" },
-        { key: "C", text: "Devices must be rebooted after every configuration push" },
-        { key: "D", text: "API tokens never expire once authenticated" }
-      ],
-      correct: "A",
-      explanation: "Idempotency guarantees that applying a configuration playbook repeatedly yields the same desired state without duplicate side effects."
-    }
   ];
 
   // Append Volume 1 (100 Qs) into the live question pool and update blueprint pool counts dynamically

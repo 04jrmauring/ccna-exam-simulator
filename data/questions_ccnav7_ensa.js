@@ -154,22 +154,6 @@
       explanation: "OSPF uses 224.0.0.6 (AllDRouters) for DROTHER → DR/BDR updates, and 224.0.0.5 (AllSPFRouters) for Hellos and DR → All OSPF routers flooding."
     },
     {
-      id: "ENSA-10",
-      sectionCode: "5.0",
-      section: "5.0 Security Fundamentals",
-      subtopic: "CCNA v7 ENSA — CIA Security Triad",
-      ccnaV7Course: "ENSA",
-      stem: "Which security goal of the CIA Triad is guaranteed by hashing algorithms like SHA-256 and HMAC?",
-      options: [
-        { key: "A", text: "Integrity (verifying that data was not altered in transit)." },
-        { key: "B", text: "Confidentiality (hiding data via encryption)." },
-        { key: "C", text: "Availability (ensuring redundant uptime)." },
-        { key: "D", text: "Accounting (logging session duration)." }
-      ],
-      correct: "A",
-      explanation: "Confidentiality = Encryption (AES), Integrity = Hashing/HMAC (SHA-256), Availability = Redundancy/DDoS protection (HSRP, dual ISPs)."
-    },
-    {
       id: "ENSA-11",
       sectionCode: "5.0",
       section: "5.0 Security Fundamentals",
@@ -616,38 +600,6 @@
       ],
       correct: "A",
       explanation: "Divide-and-Conquer starts in the middle of the OSI stack (typically Layer 3 ping) to eliminate half the layers immediately, then moves up or down based on the test result."
-    },
-    {
-      id: "ENSA-39",
-      sectionCode: "1.0",
-      section: "1.0 Network Fundamentals",
-      subtopic: "CCNA v7 ENSA — Type 1 vs Type 2 Hypervisors",
-      ccnaV7Course: "ENSA",
-      stem: "What distinguishes a Type 1 (Bare-Metal) hypervisor such as VMware ESXi or KVM from a Type 2 (Hosted) hypervisor such as VirtualBox?",
-      options: [
-        { key: "A", text: "A Type 1 hypervisor installs directly onto physical server hardware with direct hardware access for enterprise performance; Type 2 runs as an app on top of a host OS (Windows/macOS)." },
-        { key: "B", text: "A Type 2 hypervisor is required for enterprise production data centers." },
-        { key: "C", text: "A Type 1 hypervisor can only run ONE virtual machine at a time." },
-        { key: "D", text: "Type 1 hypervisors do not support virtual switches (vSwitches)." }
-      ],
-      correct: "A",
-      explanation: "Type 1 (Bare-Metal: ESXi, Hyper-V Server, KVM) runs directly on hardware for maximum performance and reliability; Type 2 (VirtualBox, VMware Workstation) runs on top of an existing desktop OS."
-    },
-    {
-      id: "ENSA-40",
-      sectionCode: "1.0",
-      section: "1.0 Network Fundamentals",
-      subtopic: "CCNA v7 ENSA — Cloud Models (IaaS, PaaS, SaaS)",
-      ccnaV7Course: "ENSA",
-      stem: "Which cloud service model provides virtualized servers, storage, and virtual networking (VPCs) while leaving operating systems and applications for the customer to manage?",
-      options: [
-        { key: "A", text: "IaaS (Infrastructure as a Service — e.g., AWS EC2, Azure VMs)" },
-        { key: "B", text: "SaaS (Software as a Service — e.g., Microsoft 365, Webex)" },
-        { key: "C", text: "PaaS (Platform as a Service — e.g., Google App Engine)" },
-        { key: "D", text: "FaaS (Function as a Service)" }
-      ],
-      correct: "A",
-      explanation: "IaaS rents raw virtual infrastructure (compute/storage/network); PaaS manages the OS & runtime for developers; SaaS delivers ready-to-use software directly to end users."
     },
     {
       id: "ENSA-41",

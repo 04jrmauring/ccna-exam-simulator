@@ -1,0 +1,17 @@
+{
+  "name": "NetCertLab — CCNA 200-301 v1.1 Exam & Lab Simulator",
+  "short_name": "NetCertLab",
+  "description": "CCNA 200-301 v1.1 Exam Simulator with Packet Tracer Labs, 3D Study Materials, Speed Drills, and Cloud Sync.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b1221",
+  "theme_color": "#00bceb",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

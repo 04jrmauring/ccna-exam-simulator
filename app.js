@@ -144,21 +144,58 @@
         }));
       }
 
-      // 2) Fill remaining section slots with diverse unseen Multiple-Choice questions
+      // 2) Fill remaining section slots prioritizing Hard CCNA exam-grade questions
+      //    Real Exam (60Q): ~70% Tier-1 Hard CCNA pack + ~20% Tier-2 Exhibits/Multi-Select/GUI + ~10% General
+      //    Mock Exam (100Q): ~55% Tier-1 Hard CCNA pack + ~30% Tier-2 Exhibits/Multi-Select/GUI + ~15% General
       const wantMcq = secTotal - pickedDd.length;
       const allInSec = QUESTION_POOL.filter((q) => q.sectionCode === sec.code);
-      const unseen = allInSec.filter((q) => !seenQ.has(q.id));
-      let pickedMcq = [];
+      const isTier1 = (q) => q.hardExam === true || String(q.id || "").startsWith("HARD-");
+      const isTier2 = (q) =>
+        !isTier1(q) &&
+        (Boolean(q.exhibit) ||
+          q.type === "multi" ||
+          Array.isArray(q.correct) ||
+          Boolean(q.wlcGuiQuestion || q.intfGuiQuestion || q.ipv6CidrQuestion));
 
-      if (unseen.length >= wantMcq) {
-        pickedMcq = pickDiverseFromBucket(unseen, wantMcq);
-      } else {
-        pickedMcq = shuffleCopy(unseen);
-        const pickedIds = new Set(pickedMcq.map((q) => q.id));
-        allInSec.forEach((q) => seenQ.delete(q.id));
-        deckResetOccurred = true;
-        const refillPool = allInSec.filter((q) => !pickedIds.has(q.id));
-        pickedMcq.push(...pickDiverseFromBucket(refillPool, wantMcq - pickedMcq.length));
+      const tier1All = allInSec.filter(isTier1);
+      const tier2All = allInSec.filter(isTier2);
+      const tier3All = allInSec.filter((q) => !isTier1(q) && !isTier2(q));
+
+      const pickFromTier = (tierPool, targetCount, alreadyPickedIds) => {
+        if (targetCount <= 0 || tierPool.length === 0) return [];
+        const available = tierPool.filter((q) => !alreadyPickedIds.has(q.id));
+        const unseenTier = available.filter((q) => !seenQ.has(q.id));
+        let chosen = [];
+        if (unseenTier.length >= targetCount) {
+          chosen = pickDiverseFromBucket(unseenTier, targetCount);
+        } else {
+          chosen = shuffleCopy(unseenTier);
+          const chosenIds = new Set(chosen.map((q) => q.id));
+          // Reset seen tracking for this tier so hard/exhibit questions keep appearing in fresh exams
+          tierPool.forEach((q) => seenQ.delete(q.id));
+          if (tierPool === tier3All) deckResetOccurred = true;
+          const refill = available.filter((q) => !chosenIds.has(q.id));
+          chosen.push(...pickDiverseFromBucket(refill, targetCount - chosen.length));
+        }
+        chosen.forEach((q) => alreadyPickedIds.add(q.id));
+        return chosen;
+      };
+
+      const wantTier1 = Math.min(tier1All.length, Math.round(wantMcq * (is60 ? 0.70 : 0.55)));
+      const wantTier2 = Math.min(tier2All.length, Math.round(wantMcq * (is60 ? 0.20 : 0.30)));
+      const pickedIds = new Set();
+
+      const pickedMcq = [];
+      pickedMcq.push(...pickFromTier(tier1All, wantTier1, pickedIds));
+      pickedMcq.push(...pickFromTier(tier2All, wantTier2, pickedIds));
+      const remAfterT12 = wantMcq - pickedMcq.length;
+      if (remAfterT12 > 0) {
+        pickedMcq.push(...pickFromTier(tier3All, remAfterT12, pickedIds));
+      }
+      // Fallback if any tier was short
+      if (pickedMcq.length < wantMcq) {
+        const fallback = allInSec.filter((q) => !pickedIds.has(q.id));
+        pickedMcq.push(...pickDiverseFromBucket(fallback, wantMcq - pickedMcq.length));
       }
 
       pickedMcq.forEach((q) => seenQ.add(q.id));
@@ -3159,7 +3196,50 @@
     if (viewName === "materials") renderStudyMaterialsHub(true);
     if (viewName === "analytics") renderAnalytics();
     if (viewName === "history") renderAttemptHistory();
+    window.dispatchEvent(new CustomEvent("netcert:view", { detail: { viewName } }));
   }
+
+  // Expose safe top-level bridge for Pro modules (Speed Drill, Weak Areas, Readiness, Sandboxes)
+  window.NetCertBridge = {
+    scopedKey,
+    switchView,
+    showToast,
+    openStudyTopic: (id) => openStudyTopic(id),
+    getBankProgress: () => ({ ...(secState && secState.progress ? secState.progress : {}) }),
+    recordBankResult: (qId, isCorrect) => {
+      if (!secState || !secState.progress) return;
+      secState.progress[qId] = isCorrect ? "correct" : "wrong";
+      try {
+        localStorage.setItem(scopedKey(BANK_PROGRESS_KEY), JSON.stringify(secState.progress));
+        scheduleCloudSync();
+      } catch {
+        // ignore
+      }
+    },
+    getProfilePrefs: () => {
+      try {
+        return JSON.parse(localStorage.getItem(scopedKey(PROFILE_PREFS_KEY)) || "{}") || {};
+      } catch {
+        return {};
+      }
+    },
+    getHistories: () => {
+      const read = (k) => {
+        try {
+          const a = JSON.parse(localStorage.getItem(scopedKey(k)) || "[]");
+          return Array.isArray(a) ? a : [];
+        } catch {
+          return [];
+        }
+      };
+      return {
+        mock: read(HISTORY_KEY),
+        proctor: read(PROCTOR_HISTORY_KEY),
+        section: read(SECTION_HISTORY_KEY),
+      };
+    },
+    getMasteredStudyIds: () => [...loadMasteredTopics()],
+  };
 
   // ============================================================================
   // EVENT BINDINGS
@@ -3950,6 +4030,7 @@
       if (secState.typeFilter === "combined" && !q.combinedSections) return false;
       if (secState.typeFilter === "ccnav7" && !q.ccnaV7Course) return false;
       if (secState.typeFilter === "ipv6-cidr" && !q.ipv6CidrQuestion) return false;
+      if (secState.typeFilter === "hard-ccna" && !(q.hardExam === true || String(q.id || "").startsWith("HARD-"))) return false;
       if (secState.sourceFilter === "custom" && !q.isCustom) return false;
       if (secState.sourceFilter === "core" && q.isCustom) return false;
       const st = secState.progress[q.id] || "unanswered";
@@ -4349,6 +4430,7 @@
       if (subset === "wlc-gui" && !q.wlcGuiQuestion && !(q.exhibit && q.exhibit.wlcGui)) return false;
       if (subset === "intf-gui" && !q.intfGuiQuestion && !(q.exhibit && q.exhibit.intfGui)) return false;
       if (subset === "combined" && !q.combinedSections) return false;
+      if (subset === "hard-ccna" && !(q.hardExam === true || String(q.id || "").startsWith("HARD-"))) return false;
       if (subset === "ccnav7" && !q.ccnaV7Course) return false;
       if (subset === "ipv6-cidr" && !q.ipv6CidrQuestion) return false;
       return true;
@@ -5310,14 +5392,292 @@
   });
 
   // ============================================================================
-  // INTERACTIVE STUDY MATERIALS HUB & DEDICATED TOPIC PAGES
+  // INTERACTIVE STUDY MATERIALS HUB & DEDICATED 3D TOPIC PAGES
   // ============================================================================
   const STUDY_TOPICS = window.CCNA_STUDY_TOPICS || [];
+  const STUDY_MASTERED_KEY = "ccna_study_mastered_v1";
   const studyState = {
     domainFilter: "all",
     searchQuery: "",
     activeTopicId: null,
   };
+
+  function getStudyDomainAccent(sectionCode) {
+    const map = {
+      "1.0": { name: "cyan", hex: "#00bceb", glow: "rgba(0, 188, 235, 0.28)" },
+      "2.0": { name: "emerald", hex: "#10b981", glow: "rgba(16, 185, 129, 0.28)" },
+      "3.0": { name: "violet", hex: "#8b5cf6", glow: "rgba(139, 92, 246, 0.30)" },
+      "4.0": { name: "amber", hex: "#f59e0b", glow: "rgba(245, 158, 11, 0.28)" },
+      "5.0": { name: "rose", hex: "#f43f5e", glow: "rgba(244, 63, 94, 0.28)" },
+      "6.0": { name: "indigo", hex: "#6366f1", glow: "rgba(99, 102, 241, 0.30)" },
+    };
+    return map[sectionCode] || map["1.0"];
+  }
+
+  function loadMasteredTopics() {
+    try {
+      const arr = JSON.parse(localStorage.getItem(scopedKey(STUDY_MASTERED_KEY)) || "[]");
+      return new Set(Array.isArray(arr) ? arr : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveMasteredTopics(setObj) {
+    try {
+      localStorage.setItem(scopedKey(STUDY_MASTERED_KEY), JSON.stringify([...setObj]));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function bind3DTilt(el) {
+    if (!el || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    el.addEventListener("pointermove", (e) => {
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const px = (e.clientX - rect.left) / rect.width;
+      const py = (e.clientY - rect.top) / rect.height;
+      const rx = (0.5 - py) * 9;
+      const ry = (px - 0.5) * 11;
+      el.style.setProperty("--rx", `${rx.toFixed(2)}deg`);
+      el.style.setProperty("--ry", `${ry.toFixed(2)}deg`);
+      el.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+      el.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+    });
+    el.addEventListener("pointerleave", () => {
+      el.style.setProperty("--rx", "0deg");
+      el.style.setProperty("--ry", "0deg");
+      el.style.setProperty("--mx", "50%");
+      el.style.setProperty("--my", "50%");
+    });
+  }
+
+  function buildIsometric3DDiagram(diagramType, accentHex) {
+    const c = accentHex || "#00bceb";
+    const presets = {
+      routing: {
+        badge: "3D OSPF / RIB / AD TOPOLOGY",
+        caption: "Longest Prefix Match -> Lowest AD -> Lowest Cost (ECMP up to 4 paths)",
+        nodes: [
+          { x: 110, y: 120, label: "R1 (Area 0)", sub: "RID 1.1.1.1", kind: "router" },
+          { x: 310, y: 66, label: "R2 (DR)", sub: "Pri 100 • Cost 10", kind: "router" },
+          { x: 310, y: 178, label: "R3 (BDR)", sub: "Pri 50 • Backup", kind: "router" },
+          { x: 510, y: 120, label: "R4 (Edge)", sub: "0.0.0.0/0 Orig", kind: "router" },
+        ],
+        links: [
+          { x1: 148, y1: 110, x2: 272, y2: 74, label: "10G (Cost 1)", primary: true },
+          { x1: 348, y1: 74, x2: 472, y2: 110, label: "1G (Cost 10)", primary: true },
+          { x1: 148, y1: 132, x2: 272, y2: 170, label: "100M (Cost 100)", primary: false },
+          { x1: 348, y1: 170, x2: 472, y2: 132, label: "Standby Path", primary: false },
+        ],
+      },
+      "packet-walk": {
+        badge: "3D END-TO-END PACKET WALK",
+        caption: "L3 Src/Dst IP stays constant (until NAT) • L2 Src/Dst MAC rewrites at EVERY router hop",
+        nodes: [
+          { x: 85, y: 125, label: "Host-A", sub: "10.1.10.50", kind: "host" },
+          { x: 225, y: 125, label: "Access SW", sub: "L2 Only • 802.1Q", kind: "switch" },
+          { x: 375, y: 125, label: "Router R1", sub: "MAC Rewrite • TTL-1", kind: "router" },
+          { x: 525, y: 125, label: "NAT / Server", sub: "PAT -> 203.0.113.5", kind: "cloud" },
+        ],
+        links: [
+          { x1: 122, y1: 125, x2: 186, y2: 125, label: "Untagged", primary: true },
+          { x1: 264, y1: 125, x2: 336, y2: 125, label: "dot1Q Tag", primary: true },
+          { x1: 414, y1: 125, x2: 486, y2: 125, label: "New L2 Frame", primary: true },
+        ],
+      },
+      "stp-etherchannel": {
+        badge: "3D RSTP & LACP ETHERCHANNEL",
+        caption: "Root Bridge (Pri 4096) • Active LACP Po1(SU) • Alternate Port (BLK) prevents loops",
+        nodes: [
+          { x: 310, y: 62, label: "SW1 (Root)", sub: "Pri 4096 • Desg FWD", kind: "switch" },
+          { x: 135, y: 172, label: "SW2 (Access)", sub: "Root Port FWD", kind: "switch" },
+          { x: 485, y: 172, label: "SW3 (Access)", sub: "Altn BLK / Root FWD", kind: "switch" },
+        ],
+        links: [
+          { x1: 274, y1: 78, x2: 168, y2: 152, label: "Po1 LACP (P)", primary: true },
+          { x1: 346, y1: 78, x2: 452, y2: 152, label: "1G Cost 4", primary: true },
+          { x1: 176, y1: 172, x2: 444, y2: 172, label: "RSTP Altn (BLK)", primary: false },
+        ],
+      },
+      vlans: {
+        badge: "3D VLAN / 802.1Q TRUNK / SVI ARCHITECTURE",
+        caption: "Access Ports (Untagged) -> 802.1Q Trunk (Tagged + Native Untagged) -> L3 SVI / RoaS",
+        nodes: [
+          { x: 105, y: 78, label: "VLAN 10", sub: "Data • Untagged", kind: "host" },
+          { x: 105, y: 172, label: "VLAN 20", sub: "Voice • CoS 5 Tag", kind: "host" },
+          { x: 310, y: 125, label: "SW-Access", sub: "Trunk Native 99", kind: "switch" },
+          { x: 515, y: 125, label: "Core MLS / R1", sub: "SVI 10/20 • ip routing", kind: "router" },
+        ],
+        links: [
+          { x1: 145, y1: 86, x2: 272, y2: 118, label: "Access V10", primary: true },
+          { x1: 145, y1: 164, x2: 272, y2: 132, label: "Voice V20", primary: true },
+          { x1: 350, y1: 125, x2: 475, y2: 125, label: "802.1Q Trunk", primary: true },
+        ],
+      },
+      wireless: {
+        badge: "3D CAPWAP / WLC / FLEXCONNECT FABRIC",
+        caption: "Control UDP 5246 (DTLS) • Data UDP 5247 • Non-overlapping 2.4 GHz (1/6/11) & 5 GHz",
+        nodes: [
+          { x: 115, y: 125, label: "Wi-Fi 6 Clients", sub: "WPA3-SAE / 802.1X", kind: "host" },
+          { x: 310, y: 125, label: "FlexConnect AP", sub: "Ch 1/6/11 • PoE+", kind: "ap" },
+          { x: 505, y: 78, label: "Catalyst WLC", sub: "CAPWAP 5246/5247", kind: "router" },
+          { x: 505, y: 172, label: "Branch VLAN", sub: "Local Switching", kind: "switch" },
+        ],
+        links: [
+          { x1: 156, y1: 125, x2: 270, y2: 125, label: "802.11ax RF", primary: true },
+          { x1: 348, y1: 114, x2: 465, y2: 84, label: "DTLS Tunnel", primary: true },
+          { x1: 348, y1: 136, x2: 465, y2: 166, label: "Local Trunk", primary: false },
+        ],
+      },
+      security: {
+        badge: "3D DEFENSE-IN-DEPTH SECURITY PLANE",
+        caption: "Port Security + DHCP Snooping + DAI (Untrusted Access / Trusted Uplinks) + Extended ACLs + AAA",
+        nodes: [
+          { x: 105, y: 125, label: "Endpoints", sub: "802.1X Supplicant", kind: "host" },
+          { x: 265, y: 125, label: "Hardened SW", sub: "DAI + Snooping", kind: "switch" },
+          { x: 425, y: 78, label: "Cisco ISE", sub: "TACACS+ / RADIUS", kind: "cloud" },
+          { x: 425, y: 172, label: "Edge NGFW", sub: "ACL + IPsec ESP", kind: "router" },
+        ],
+        links: [
+          { x1: 145, y1: 125, x2: 225, y2: 125, label: "EAPOL / Untrusted", primary: true },
+          { x1: 304, y1: 112, x2: 386, y2: 84, label: "TCP 49 / UDP 1812", primary: true },
+          { x1: 304, y1: 138, x2: 386, y2: 166, label: "Trusted Uplink", primary: true },
+        ],
+      },
+      automation: {
+        badge: "3D SDN, RESTCONF/NETCONF & AI NETOPS (v1.1)",
+        caption: "Northbound REST/JSON/Terraform -> Catalyst Center + AI Analytics -> Southbound NETCONF/Ansible",
+        nodes: [
+          { x: 105, y: 78, label: "Ansible / YAML", sub: "Agentless SSH", kind: "host" },
+          { x: 105, y: 172, label: "Terraform IaC", sub: "HCL + State", kind: "host" },
+          { x: 315, y: 125, label: "Catalyst Center", sub: "REST + AI/ML", kind: "cloud" },
+          { x: 520, y: 125, label: "SD-Access Fabric", sub: "LISP + VXLAN + SGT", kind: "switch" },
+        ],
+        links: [
+          { x1: 145, y1: 86, x2: 275, y2: 116, label: "Northbound API", primary: true },
+          { x1: 145, y1: 164, x2: 275, y2: 134, label: "REST / JSON", primary: true },
+          { x1: 356, y1: 125, x2: 478, y2: 125, label: "NETCONF 830 / gRPC", primary: true },
+        ],
+      },
+      nat_dhcp: {
+        badge: "3D IP SERVICES — NAT/PAT, DHCP RELAY & NTP",
+        caption: "GIADDR Relay -> Inside-to-Outside PAT Overload -> Stratum NTP & QoS LLQ",
+        nodes: [
+          { x: 105, y: 125, label: "LAN Clients", sub: "10.30.0.0/24", kind: "host" },
+          { x: 310, y: 125, label: "R1 Gateway", sub: "ip helper + PAT", kind: "router" },
+          { x: 515, y: 76, label: "DHCP / NTP / Syslog", sub: "10.200.0.50", kind: "cloud" },
+          { x: 515, y: 174, label: "ISP / Internet", sub: "198.51.100.5", kind: "cloud" },
+        ],
+        links: [
+          { x1: 145, y1: 125, x2: 270, y2: 125, label: "ip nat inside", primary: true },
+          { x1: 350, y1: 112, x2: 475, y2: 82, label: "GIADDR Unicast", primary: true },
+          { x1: 350, y1: 138, x2: 475, y2: 168, label: "ip nat outside", primary: true },
+        ],
+      },
+    };
+
+    const key =
+      diagramType === "nat-dhcp" || diagramType === "fhrp"
+        ? "nat_dhcp"
+        : presets[diagramType]
+          ? diagramType
+          : "routing";
+    const p = presets[key];
+
+    const renderIsoCube = (node) => {
+      const topFill =
+        node.kind === "router"
+          ? c
+          : node.kind === "switch"
+            ? "#38bdf8"
+            : node.kind === "cloud"
+              ? "#a78bfa"
+              : node.kind === "ap"
+                ? "#34d399"
+                : "#64748b";
+      const leftFill = "rgba(15, 23, 42, 0.92)";
+      const rightFill = "rgba(30, 41, 59, 0.92)";
+      return `
+        <g class="iso-node" transform="translate(${node.x}, ${node.y})">
+          <ellipse cx="0" cy="24" rx="28" ry="10" fill="rgba(0,0,0,0.45)" />
+          <polygon points="0,-22 28,-8 0,6 -28,-8" fill="${topFill}" fill-opacity="0.28" stroke="${topFill}" stroke-width="1.5" />
+          <polygon points="-28,-8 0,6 0,20 -28,6" fill="${leftFill}" stroke="${topFill}" stroke-opacity="0.65" stroke-width="1.1" />
+          <polygon points="28,-8 0,6 0,20 28,6" fill="${rightFill}" stroke="${topFill}" stroke-opacity="0.8" stroke-width="1.1" />
+          <circle cx="0" cy="-8" r="4" fill="${topFill}" />
+          <text x="0" y="38" text-anchor="middle" class="iso-node-title">${escapeHtml(node.label)}</text>
+          <text x="0" y="51" text-anchor="middle" class="iso-node-sub">${escapeHtml(node.sub)}</text>
+        </g>
+      `;
+    };
+
+    const linksSvg = p.links
+      .map((lk, idx) => {
+        const mx = (lk.x1 + lk.x2) / 2;
+        const my = (lk.y1 + lk.y2) / 2 - 8;
+        const stroke = lk.primary ? c : "rgba(148, 163, 184, 0.45)";
+        const dash = lk.primary ? "6 4" : "3 5";
+        return `
+          <g>
+            <line x1="${lk.x1}" y1="${lk.y1}" x2="${lk.x2}" y2="${lk.y2}"
+                  stroke="${stroke}" stroke-width="${lk.primary ? 2.2 : 1.5}"
+                  stroke-dasharray="${dash}" class="${lk.primary ? "iso-link-flow" : ""}" />
+            <rect x="${mx - 42}" y="${my - 10}" width="84" height="16" rx="4" fill="rgba(9,14,27,0.88)" stroke="${stroke}" stroke-opacity="0.45" stroke-width="0.9" />
+            <text x="${mx}" y="${my + 1}" text-anchor="middle" class="iso-link-label">${escapeHtml(lk.label)}</text>
+            ${
+              lk.primary
+                ? `<circle r="3.4" fill="#ffffff" class="iso-pulse-dot">
+                     <animateMotion dur="${2.2 + idx * 0.45}s" repeatCount="indefinite" path="M${lk.x1},${lk.y1} L${lk.x2},${lk.y2}" />
+                   </circle>`
+                : ""
+            }
+          </g>
+        `;
+      })
+      .join("");
+
+    return `
+      <div class="study-3d-stage" id="studySection3D" style="--accent-hex:${c};">
+        <div class="study-3d-stage-head">
+          <span class="study-3d-pill">&#9670; ${escapeHtml(p.badge)}</span>
+          <span class="study-3d-caption">${escapeHtml(p.caption)}</span>
+        </div>
+        <div class="study-3d-canvas-wrap">
+          <svg viewBox="0 0 620 235" class="study-iso-svg" role="img" aria-label="${escapeHtml(p.badge)}">
+            <defs>
+              <pattern id="isoGrid-${key}" width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(148,163,184,0.08)" stroke-width="1" />
+              </pattern>
+            </defs>
+            <rect width="620" height="235" fill="url(#isoGrid-${key})" rx="10" />
+            ${linksSvg}
+            ${p.nodes.map(renderIsoCube).join("")}
+          </svg>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildTopicFlashcards(topic) {
+    const cards = [];
+    if (Array.isArray(topic.flashcards)) {
+      topic.flashcards.forEach((fc) => {
+        if (fc && fc.front && fc.back) cards.push({ front: fc.front, back: fc.back, tag: "Exam Trap" });
+      });
+    }
+    if (Array.isArray(topic.definitions)) {
+      topic.definitions.forEach((d) => {
+        if (cards.length >= 6) return;
+        cards.push({
+          front: `Key CCNA Takeaway: ${d.term}${d.badge ? ` (${d.badge})` : ""}`,
+          back: `${d.summary}${d.points && d.points[0] ? " • " + d.points[0] : ""}`,
+          tag: "Core Concept",
+        });
+      });
+    }
+    return cards.slice(0, 6);
+  }
 
   function getFilteredStudyTopics() {
     const q = studyState.searchQuery.trim().toLowerCase();
@@ -5334,6 +5694,7 @@
         ...(t.tags || []),
         ...(t.definitions || []).map((d) => `${d.term} ${d.badge || ""} ${d.summary} ${(d.points || []).join(" ")}`),
         ...(t.tables || []).map((tb) => `${tb.title} ${(tb.rows || []).flat().join(" ")}`),
+        ...(t.examTraps || []).map((tr) => `${tr.trap} ${tr.why} ${tr.fix}`),
       ]
         .join(" ")
         .toLowerCase();
@@ -5363,6 +5724,30 @@
     hubEl.classList.remove("hidden");
     topicEl.classList.add("hidden");
 
+    const masteredSet = loadMasteredTopics();
+    const masteredPct = STUDY_TOPICS.length ? Math.round((masteredSet.size / STUDY_TOPICS.length) * 100) : 0;
+
+    // Render or update mastery progress banner inside hub toolbar
+    let progEl = document.getElementById("studyMasteryBanner");
+    if (!progEl) {
+      const toolbar = hubEl.querySelector(".study-hub-toolbar");
+      if (toolbar) {
+        progEl = document.createElement("div");
+        progEl.id = "studyMasteryBanner";
+        progEl.className = "study-mastery-banner";
+        toolbar.insertBefore(progEl, toolbar.firstChild);
+      }
+    }
+    if (progEl) {
+      progEl.innerHTML = `
+        <div class="study-mastery-meta">
+          <strong>3D Interactive CCNA 200-301 v1.1 Study Hub</strong>
+          <span class="mono">${masteredSet.size} / ${STUDY_TOPICS.length} Guides Mastered (${masteredPct}%)</span>
+        </div>
+        <div class="study-mastery-bar"><div class="study-mastery-fill" style="width:${masteredPct}%"></div></div>
+      `;
+    }
+
     const list = getFilteredStudyTopics();
     gridEl.innerHTML = "";
 
@@ -5370,35 +5755,53 @@
       gridEl.innerHTML = `
         <div class="panel card-pad" style="grid-column: 1 / -1; text-align:center;">
           <strong>No study topics matched "${escapeHtml(studyState.searchQuery)}".</strong>
-          <p class="card-desc" style="margin:6px 0 0;">Try searching for OSPF, BGP, VLAN, Subnetting, ACL, HSRP, Syslog, or Ansible.</p>
+          <p class="card-desc" style="margin:6px 0 0;">Try searching for OSPF, BGP, VLAN, Subnetting, ACL, HSRP, Terraform, AI, or Ansible.</p>
         </div>
       `;
       return;
     }
 
     list.forEach((topic) => {
+      const accent = getStudyDomainAccent(topic.sectionCode);
+      const isMastered = masteredSet.has(topic.id);
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "study-topic-card";
+      card.className = `study-topic-card study-card-3d${isMastered ? " is-mastered" : ""}`;
+      card.style.setProperty("--card-accent", accent.hex);
+      card.style.setProperty("--card-glow", accent.glow);
+
       const tagsHtml = (topic.tags || [])
-        .slice(0, 6)
+        .slice(0, 5)
         .map((tg) => `<span class="study-tag">${escapeHtml(tg)}</span>`)
         .join("");
       const defCount = (topic.definitions || []).length;
-      const tblCount = (topic.tables || []).length;
+      const trapCount = (topic.examTraps || []).length;
+      const fcCount = buildTopicFlashcards(topic).length;
+
       card.innerHTML = `
-        <div class="study-card-head">
-          <span class="study-card-icon" aria-hidden="true">${topic.icon || "📘"}</span>
-          <span class="domain-badge">${escapeHtml(topic.sectionName)}</span>
-        </div>
-        <h3>${escapeHtml(topic.title)}</h3>
-        <p>${escapeHtml(topic.shortDesc)}</p>
-        <div class="study-tag-row">${tagsHtml}</div>
-        <div class="study-card-cta">
-          <span>${topic.hasWlcGui ? "🖥️ Interactive WLC GUI" : `${defCount} Concepts &bull; ${tblCount} Table${tblCount === 1 ? "" : "s"}`}</span>
-          <span>Open Guide &rarr;</span>
+        <div class="study-card-glare" aria-hidden="true"></div>
+        <div class="study-card-3d-inner">
+          <div class="study-card-head">
+            <span class="study-card-icon-3d" aria-hidden="true">${topic.icon || "📘"}</span>
+            <div class="study-card-badges">
+              <span class="domain-badge">${escapeHtml(topic.sectionName)}</span>
+              ${isMastered ? '<span class="study-mastered-pill">&#10003; Mastered</span>' : ""}
+            </div>
+          </div>
+          <h3>${escapeHtml(topic.title)}</h3>
+          <p>${escapeHtml(topic.shortDesc)}</p>
+          <div class="study-tag-row">${tagsHtml}</div>
+          <div class="study-card-cta">
+            <span>${
+              topic.hasWlcGui
+                ? "🖥️ Interactive WLC GUI"
+                : `${defCount} Concepts &bull; ${trapCount} Traps &bull; ${fcCount} 3D Cards`
+            }</span>
+            <span class="study-cta-arrow">Open Guide &rarr;</span>
+          </div>
         </div>
       `;
+      bind3DTilt(card);
       card.addEventListener("click", () => openStudyTopic(topic.id));
       gridEl.appendChild(card);
     });
@@ -5418,6 +5821,9 @@
     const idx = STUDY_TOPICS.findIndex((t) => t.id === topicId);
     if (idx < 0) return;
     const topic = STUDY_TOPICS[idx];
+    const accent = getStudyDomainAccent(topic.sectionCode);
+    const masteredSet = loadMasteredTopics();
+    const isMastered = masteredSet.has(topic.id);
 
     // Quick Topic Switcher Bar
     const tabsEl = document.getElementById("studyQuickTabs");
@@ -5426,7 +5832,7 @@
       STUDY_TOPICS.forEach((t) => {
         const b = document.createElement("button");
         b.type = "button";
-        b.className = `study-qtab${t.id === topic.id ? " active" : ""}`;
+        b.className = `study-qtab${t.id === topic.id ? " active" : ""}${masteredSet.has(t.id) ? " mastered" : ""}`;
         b.textContent = `${t.icon || ""} ${t.title.split("&")[0].trim()}`;
         b.title = t.title;
         b.addEventListener("click", () => openStudyTopic(t.id));
@@ -5437,28 +5843,48 @@
     const contentEl = document.getElementById("studyTopicContent");
     if (!contentEl) return;
 
-    // 1. Hero Card
+    const flashcards = buildTopicFlashcards(topic);
     const tagsHtml = (topic.tags || []).map((tg) => `<span class="study-tag">${escapeHtml(tg)}</span>`).join("");
     const canPracticeDomain = /^\d\.0$/.test(topic.sectionCode) && topic.sectionName !== "All CCNA Domains";
+
+    // 1. 3D Elevated Hero Card + Jump Navigation
     let html = `
-      <div class="panel study-hero-card">
+      <div class="panel study-hero-card study-hero-3d" style="--card-accent:${accent.hex};--card-glow:${accent.glow};">
         <div class="study-hero-row">
           <div>
             <div class="eyebrow-row">
               <span class="domain-badge">${escapeHtml(topic.sectionName)}</span>
-              <span class="lab-badge">Topic ${idx + 1} of ${STUDY_TOPICS.length}</span>
+              <span class="lab-badge">Guide ${idx + 1} of ${STUDY_TOPICS.length}</span>
+              ${isMastered ? '<span class="study-mastered-pill">&#10003; Mastered</span>' : ""}
             </div>
-            <h1 class="study-hero-title"><span>${topic.icon || "📘"}</span><span>${escapeHtml(topic.title)}</span></h1>
+            <h1 class="study-hero-title"><span class="study-hero-icon-3d">${topic.icon || "📘"}</span><span>${escapeHtml(topic.title)}</span></h1>
             <p class="study-hero-overview">${escapeHtml(topic.overview)}</p>
             <div class="study-tag-row" style="margin-top:12px;">${tagsHtml}</div>
           </div>
-          ${canPracticeDomain
-        ? `<button type="button" class="btn btn-primary study-practice-domain-btn">Practice ${escapeHtml(topic.sectionCode)} Questions &rarr;</button>`
-        : ""
-      }
+          <div class="study-hero-actions">
+            <button type="button" class="btn ${isMastered ? "btn-secondary" : "btn-success"} study-master-toggle-btn">
+              ${isMastered ? "✓ Mastered (Undo)" : "Mark Guide Mastered"}
+            </button>
+            ${
+              canPracticeDomain
+                ? `<button type="button" class="btn btn-primary study-practice-domain-btn">Practice ${escapeHtml(topic.sectionCode)} Questions &rarr;</button>`
+                : ""
+            }
+          </div>
+        </div>
+        <div class="study-jump-bar" role="navigation" aria-label="Jump to section">
+          <a href="#studySection3D" class="study-jump-pill">◆ 3D Visual</a>
+          ${topic.examTraps && topic.examTraps.length ? '<a href="#studySectionTraps" class="study-jump-pill">⚠ How Cisco Tests This</a>' : ""}
+          ${flashcards.length ? '<a href="#studySectionFlashcards" class="study-jump-pill">🃏 3D Flashcards</a>' : ""}
+          ${topic.definitions && topic.definitions.length ? '<a href="#studySectionDefs" class="study-jump-pill">📘 Concepts</a>' : ""}
+          ${topic.tables && topic.tables.length ? '<a href="#studySectionTables" class="study-jump-pill">📊 Reference Tables</a>' : ""}
+          ${topic.cliBlocks && topic.cliBlocks.length ? '<a href="#studySectionCli" class="study-jump-pill">⌨ IOS CLI</a>' : ""}
         </div>
       </div>
     `;
+
+    // 1B. 3D Isometric Network Visual Stage
+    html += buildIsometric3DDiagram(topic.diagramType, accent.hex);
 
     // Optional: Interactive Cisco WLC GUI placed first on the WLC GUI Lab page
     if (topic.hasWlcGui && topic.guiFirst) {
@@ -5468,13 +5894,69 @@
       `;
     }
 
-    // 2. Key Definitions & Concept Cards
+    // 2. Real CCNA Exam Traps ("How Cisco Tests This")
+    if (topic.examTraps && topic.examTraps.length > 0) {
+      const trapsHtml = topic.examTraps
+        .map(
+          (tr, ti) => `
+          <div class="study-trap-card">
+            <div class="study-trap-head">
+              <span class="study-trap-num">EXAM TRAP #${ti + 1}</span>
+              <h3>${escapeHtml(tr.trap)}</h3>
+            </div>
+            <p class="study-trap-why"><strong>Why it catches candidates:</strong> ${escapeHtml(tr.why)}</p>
+            <div class="study-trap-fix"><strong>CCNA Rule / Fix:</strong> ${escapeHtml(tr.fix)}</div>
+          </div>
+        `
+        )
+        .join("");
+      html += `
+        <div class="study-section-heading" id="studySectionTraps">How Cisco Tests This — Real CCNA Exam Traps</div>
+        <div class="study-traps-grid">${trapsHtml}</div>
+      `;
+    }
+
+    // 3. Interactive 3D Flip Flashcards Deck
+    if (flashcards.length > 0) {
+      const fcHtml = flashcards
+        .map(
+          (fc, fi) => `
+          <div class="study-fc-scene" data-fc-idx="${fi}">
+            <button type="button" class="study-fc-card" aria-pressed="false">
+              <div class="study-fc-face study-fc-front">
+                <span class="study-fc-badge">${escapeHtml(fc.tag)}</span>
+                <p class="study-fc-q">${escapeHtml(fc.front)}</p>
+                <span class="study-fc-hint">Click to flip 3D &rarr;</span>
+              </div>
+              <div class="study-fc-face study-fc-back">
+                <span class="study-fc-badge study-fc-badge-ans">CCNA Answer</span>
+                <p class="study-fc-a">${escapeHtml(fc.back)}</p>
+                <span class="study-fc-hint">&larr; Click to flip back</span>
+              </div>
+            </button>
+          </div>
+        `
+        )
+        .join("");
+      html += `
+        <div class="study-fc-header-row" id="studySectionFlashcards">
+          <div class="study-section-heading" style="margin:0;">Interactive 3D Flip Flashcards (${flashcards.length})</div>
+          <div class="study-fc-controls">
+            <button type="button" class="pt-cfg-mini-btn study-fc-flipall-btn">Flip All Cards</button>
+            <button type="button" class="pt-cfg-mini-btn study-fc-shuffle-btn">Shuffle Deck</button>
+          </div>
+        </div>
+        <div class="study-flashcards-grid" id="studyFlashcardsGrid">${fcHtml}</div>
+      `;
+    }
+
+    // 4. Key Definitions & Concept Cards
     if (topic.definitions && topic.definitions.length > 0) {
       const defCards = topic.definitions
         .map((d) => {
           const pts = (d.points || []).map((p) => `<li>${escapeHtml(p)}</li>`).join("");
           return `
-            <div class="study-def-card">
+            <div class="study-def-card study-def-3d">
               <div class="study-def-head">
                 <h3>${escapeHtml(d.term)}</h3>
                 ${d.badge ? `<span class="study-def-badge">${escapeHtml(d.badge)}</span>` : ""}
@@ -5486,12 +5968,12 @@
         })
         .join("");
       html += `
-        <div class="study-section-heading">Definitions &amp; Core Concepts</div>
+        <div class="study-section-heading" id="studySectionDefs">Definitions &amp; Core Concepts</div>
         <div class="study-defs-grid">${defCards}</div>
       `;
     }
 
-    // 3. Comparison & Reference Tables
+    // 5. Comparison & Reference Tables
     if (topic.tables && topic.tables.length > 0) {
       const tablesHtml = topic.tables
         .map((tb) => {
@@ -5516,7 +5998,7 @@
         })
         .join("");
       html += `
-        <div class="study-section-heading">Reference &amp; Comparison Tables</div>
+        <div class="study-section-heading" id="studySectionTables">Reference &amp; Comparison Tables</div>
         ${tablesHtml}
       `;
     }
@@ -5529,7 +6011,7 @@
       `;
     }
 
-    // 4. Copyable Cisco IOS CLI Blocks
+    // 6. Copyable Cisco IOS CLI Blocks
     if (topic.cliBlocks && topic.cliBlocks.length > 0) {
       const cliHtml = topic.cliBlocks
         .map(
@@ -5545,24 +6027,24 @@
         )
         .join("");
       html += `
-        <div class="study-section-heading">Cisco IOS Configuration &amp; Verification Commands</div>
+        <div class="study-section-heading" id="studySectionCli">Cisco IOS Configuration &amp; Verification Commands</div>
         ${cliHtml}
       `;
     }
 
-    // 5. High-Yield Exam Tips
+    // 7. High-Yield Exam Tips
     if (topic.examTips && topic.examTips.length > 0) {
       const tipsLi = topic.examTips.map((tip) => `<li>${escapeHtml(tip)}</li>`).join("");
       html += `
         <div class="study-section-heading">High-Yield CCNA Exam Tips</div>
         <div class="study-tips-card">
-          <h3>⚡ Don't Miss These Exam Traps</h3>
+          <h3>⚡ Quick Exam Checklist</h3>
           <ul class="study-tips-list">${tipsLi}</ul>
         </div>
       `;
     }
 
-    // 6. Official External Documentation Links
+    // 8. Official External Documentation Links
     if (topic.externalLinks && topic.externalLinks.length > 0) {
       const linksHtml = topic.externalLinks
         .map(
@@ -5580,11 +6062,60 @@
 
     contentEl.innerHTML = html;
 
+    // Bind Mastered toggle
+    const masterBtn = contentEl.querySelector(".study-master-toggle-btn");
+    if (masterBtn) {
+      masterBtn.addEventListener("click", () => {
+        const setNow = loadMasteredTopics();
+        if (setNow.has(topic.id)) {
+          setNow.delete(topic.id);
+          showToast("Removed mastered mark for this guide.");
+        } else {
+          setNow.add(topic.id);
+          showToast(`Marked "${topic.title}" as Mastered!`);
+        }
+        saveMasteredTopics(setNow);
+        renderStudyTopicDetail(topic.id);
+      });
+    }
+
+    // Bind 3D Flashcard flip, Flip All, and Shuffle
+    const fcGrid = contentEl.querySelector("#studyFlashcardsGrid");
+    if (fcGrid) {
+      fcGrid.querySelectorAll(".study-fc-card").forEach((cardBtn) => {
+        cardBtn.addEventListener("click", () => {
+          const flipped = cardBtn.classList.toggle("is-flipped");
+          cardBtn.setAttribute("aria-pressed", flipped ? "true" : "false");
+        });
+      });
+      const flipAllBtn = contentEl.querySelector(".study-fc-flipall-btn");
+      if (flipAllBtn) {
+        flipAllBtn.addEventListener("click", () => {
+          const cards = [...fcGrid.querySelectorAll(".study-fc-card")];
+          const allFlipped = cards.every((c) => c.classList.contains("is-flipped"));
+          cards.forEach((c) => {
+            c.classList.toggle("is-flipped", !allFlipped);
+            c.setAttribute("aria-pressed", !allFlipped ? "true" : "false");
+          });
+          flipAllBtn.textContent = allFlipped ? "Flip All Cards" : "Reset All Cards";
+        });
+      }
+      const shuffleBtn = contentEl.querySelector(".study-fc-shuffle-btn");
+      if (shuffleBtn) {
+        shuffleBtn.addEventListener("click", () => {
+          const scenes = [...fcGrid.querySelectorAll(".study-fc-scene")];
+          shuffleCopy(scenes).forEach((sc) => fcGrid.appendChild(sc));
+          showToast("Shuffled 3D flashcards deck.");
+        });
+      }
+    }
+
     // Mount Interactive Cisco WLC GUI Simulator if present on this topic
     const wlcMount = contentEl.querySelector(".wlc-gui-mount");
     if (wlcMount) {
       renderWlcGui(wlcMount);
     }
+    window.dispatchEvent(new CustomEvent("netcert:study-topic", { detail: { topicId: topic.id, topic, container: contentEl } }));
 
     // Bind Practice Domain button
     const practiceBtn = contentEl.querySelector(".study-practice-domain-btn");

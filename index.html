@@ -3,8 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b1221" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>CCNA 200-301 — Cisco Packet Tracer Lab &amp; 100Q Exam Simulator</title>
-  <link rel="stylesheet" href="styles.css?v=29" />
+  <link rel="stylesheet" href="styles.css?v=35" />
 </head>
 <body>
   <!-- ====================================================================== -->
@@ -457,7 +460,25 @@
             <path d="M4 15.5A1.5 1.5 0 0 1 5.5 14H16" />
           </svg>
           <span>Study Materials</span>
-          <span class="nav-count" id="sidebarMaterialsCount">14 Topics</span>
+          <span class="nav-count" id="sidebarMaterialsCount">16 Topics</span>
+        </button>
+
+        <button class="nav-item" data-view="speed-drill">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M11 2.5 4.5 11h5l-1 6.5L15.5 9h-5l.5-6.5Z" stroke-linejoin="round" />
+          </svg>
+          <span>Speed Drill</span>
+          <span class="nav-count">Subnet/IPv6</span>
+        </button>
+
+        <button class="nav-item" data-view="weak-areas">
+          <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+            <circle cx="10" cy="10" r="6.75" />
+            <circle cx="10" cy="10" r="3" />
+            <path d="M10 3.25v2M10 14.75v2M3.25 10h2M14.75 10h2" stroke-linecap="round" />
+          </svg>
+          <span>Weak Areas</span>
+          <span class="nav-count" id="sidebarWeakCount">Review</span>
         </button>
 
         <button class="nav-item" data-view="settings">
@@ -1095,6 +1116,7 @@
                 <option value="multi">Multi-Select (Choose 2/3)</option>
                 <option value="drag-drop">Drag &amp; Drop</option>
                 <option value="exhibit">With Exhibits Only</option>
+                <option value="hard-ccna">Hard CCNA v1.1 Exam Pack (200 Qs)</option>
                 <option value="wlc-gui">Wireless WLC GUI Only (25)</option>
                 <option value="intf-gui">Interface GUI / Counters Only (20)</option>
                 <option value="combined">Combined 2-Section Only (15)</option>
@@ -1162,6 +1184,7 @@
                 <select id="secExamSubsetSelect" class="sec-select">
                   <option value="all">All Questions in Section</option>
                   <option value="custom">Uploaded Mock Exam Bank Only</option>
+                  <option value="hard-ccna">Hard CCNA v1.1 Exam Pack Only (200 Qs)</option>
                   <option value="unmastered">Unanswered &amp; Previously Wrong Only</option>
                   <option value="bookmarked">Bookmarked Questions Only</option>
                   <option value="drag-drop">Drag &amp; Drops Only</option>
@@ -1418,6 +1441,16 @@
         </div>
       </section>
 
+      <!-- VIEW 5B: TIMED SUBNETTING, WILDCARD & IPv6 SPEED DRILL -->
+      <section class="page-view view-section hidden" id="view-speed-drill" aria-label="CCNA Subnetting and IPv6 Speed Drill">
+        <div id="speedDrillMount"></div>
+      </section>
+
+      <!-- VIEW 5C: WEAK AREAS ENGINE & MISTAKE NOTEBOOK -->
+      <section class="page-view view-section hidden" id="view-weak-areas" aria-label="Weak Areas and Mistake Review">
+        <div id="weakAreasMount"></div>
+      </section>
+
       <!-- VIEW 6: SETTINGS -->
       <section class="page-view view-section hidden" id="view-settings">
         <div class="page-header-row">
@@ -1631,11 +1664,15 @@
   <script src="data/questions_ccnav7_srwe.js?v=25"></script>
   <script src="data/questions_ccnav7_ensa.js?v=25"></script>
   <script src="data/questions_ipv6_cidr.js?v=33"></script>
+  <script src="data/questions_hard_ccna.js?v=34"></script>
+  <script src="data/questions_hard_ccna_b2.js?v=35"></script>
   <script src="data/labs.js?v=15"></script>
   <script src="data/labs_enterprise.js?v=15"></script>
   <script src="data/labs_ip_addressing.js?v=33"></script>
   <script src="data/study_materials.js?v=33"></script>
+  <script src="data/study_materials_v2.js?v=34"></script>
   <script src="auth-client.bundle.js?v=1"></script>
-  <script src="app.js?v=32"></script>
+  <script src="app.js?v=35"></script>
+  <script src="features_pro.js?v=35"></script>
 </body>
 </html>

@@ -4368,3 +4368,674 @@ body[data-accent="amber"] {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ============================================================================
+   3D STUDY MATERIALS HUB, ISOMETRIC TOPOLOGY STAGE, EXAM TRAPS & 3D FLASHCARDS
+   ============================================================================ */
+.study-mastery-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: linear-gradient(120deg, rgba(0, 188, 235, 0.12), rgba(99, 102, 241, 0.12));
+  border: 1px solid rgba(0, 188, 235, 0.28);
+}
+.study-mastery-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12.8px;
+  color: #f1f5f9;
+}
+.study-mastery-bar {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.study-mastery-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #00bceb, #10b981);
+  transition: width 0.35s ease;
+}
+
+/* 3D Perspective Tilt Hub Cards */
+.study-topics-grid {
+  perspective: 1200px;
+}
+.study-card-3d {
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  --card-accent: #00bceb;
+  --card-glow: rgba(0, 188, 235, 0.25);
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.18s ease-out, border-color 0.2s ease, box-shadow 0.22s ease;
+  box-shadow: 0 10px 24px rgba(2, 6, 23, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-top: 2px solid var(--card-accent);
+}
+.study-card-3d:hover {
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-4px);
+  border-color: var(--card-accent);
+  box-shadow: 0 20px 38px rgba(2, 6, 23, 0.65), 0 0 24px var(--card-glow);
+}
+.study-card-3d.is-mastered {
+  border-top-color: #10b981;
+}
+.study-card-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.14), transparent 55%);
+  transition: opacity 0.2s ease;
+}
+.study-card-3d:hover .study-card-glare {
+  opacity: 1;
+}
+.study-card-3d-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  transform: translateZ(14px);
+}
+.study-card-icon-3d {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(15, 23, 42, 0.85));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 16px rgba(2, 6, 23, 0.45), 0 0 14px var(--card-glow);
+}
+.study-card-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.study-mastered-pill {
+  font-family: var(--font-mono);
+  font-size: 10.4px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.study-qtab.mastered {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+/* 3D Hero Card & Jump Bar */
+.study-hero-3d {
+  border-top: 3px solid var(--card-accent, #00bceb);
+  box-shadow: 0 18px 36px rgba(2, 6, 23, 0.52), 0 0 28px var(--card-glow, rgba(0, 188, 235, 0.18));
+}
+.study-hero-icon-3d {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.12), rgba(15, 23, 42, 0.9));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 20px rgba(2, 6, 23, 0.5);
+  flex-shrink: 0;
+}
+.study-hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+  min-width: 190px;
+}
+.study-jump-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+.study-jump-pill {
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  transition: all 0.15s ease;
+}
+.study-jump-pill:hover {
+  color: #ffffff;
+  border-color: var(--card-accent, #00bceb);
+  transform: translateY(-1px);
+}
+
+/* 3D Isometric Topology / Architecture Stage */
+.study-3d-stage {
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(13, 22, 42, 0.96), rgba(8, 13, 26, 0.98));
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: 0 16px 34px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.study-3d-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.study-3d-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--accent-hex, #00bceb);
+  background: rgba(15, 23, 42, 0.9);
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 188, 235, 0.35);
+}
+.study-3d-caption {
+  font-size: 12.2px;
+  color: #94a3b8;
+}
+.study-3d-canvas-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: radial-gradient(circle at 50% 45%, rgba(0, 188, 235, 0.09), rgba(6, 10, 20, 0.95));
+}
+.study-iso-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  max-height: 255px;
+}
+.iso-node-title {
+  fill: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: var(--font-sans);
+}
+.iso-node-sub {
+  fill: #94a3b8;
+  font-size: 9.8px;
+  font-family: var(--font-mono);
+}
+.iso-link-label {
+  fill: #e2e8f0;
+  font-size: 9.2px;
+  font-family: var(--font-mono);
+}
+.iso-link-flow {
+  animation: isoDashFlow 1.6s linear infinite;
+}
+@keyframes isoDashFlow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+/* Real CCNA Exam Traps ("How Cisco Tests This") */
+.study-traps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+.study-trap-card {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: linear-gradient(155deg, rgba(45, 22, 32, 0.55), rgba(15, 23, 42, 0.92));
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  border-left: 4px solid #f43f5e;
+  box-shadow: 0 10px 24px rgba(2, 6, 23, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.study-trap-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.study-trap-num {
+  font-family: var(--font-mono);
+  font-size: 10.2px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fda4af;
+}
+.study-trap-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #fff1f2;
+  line-height: 1.38;
+}
+.study-trap-why {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.56;
+  color: #cbd5e1;
+}
+.study-trap-fix {
+  margin-top: auto;
+  padding: 9px 11px;
+  border-radius: 8px;
+  font-size: 12.6px;
+  line-height: 1.5;
+  color: #d1fae5;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+/* Interactive 3D Flip Flashcards */
+.study-fc-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 22px 0 12px;
+}
+.study-fc-controls {
+  display: flex;
+  gap: 8px;
+}
+.study-flashcards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.study-fc-scene {
+  perspective: 1000px;
+  min-height: 185px;
+}
+.study-fc-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 185px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  text-align: left;
+}
+.study-fc-card.is-flipped {
+  transform: rotateY(180deg);
+}
+.study-fc-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 12px;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  box-shadow: 0 12px 26px rgba(2, 6, 23, 0.48);
+}
+.study-fc-front {
+  background: linear-gradient(155deg, rgba(22, 36, 64, 0.94), rgba(11, 18, 33, 0.97));
+  border: 1px solid rgba(0, 188, 235, 0.35);
+}
+.study-fc-front:hover {
+  border-color: #00bceb;
+}
+.study-fc-back {
+  transform: rotateY(180deg);
+  background: linear-gradient(155deg, rgba(12, 45, 42, 0.94), rgba(11, 18, 33, 0.98));
+  border: 1px solid rgba(16, 185, 129, 0.5);
+}
+.study-fc-badge {
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 188, 235, 0.16);
+  color: #7dd3fc;
+  border: 1px solid rgba(0, 188, 235, 0.35);
+}
+.study-fc-badge-ans {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.45);
+}
+.study-fc-q {
+  margin: 0;
+  font-size: 13.4px;
+  font-weight: 700;
+  line-height: 1.48;
+  color: #f8fafc;
+}
+.study-fc-a {
+  margin: 0;
+  font-size: 12.6px;
+  line-height: 1.52;
+  color: #e2e8f0;
+  overflow-y: auto;
+}
+.study-fc-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.study-def-3d {
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.35);
+}
+.study-def-3d:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 188, 235, 0.4);
+  box-shadow: 0 14px 28px rgba(2, 6, 23, 0.52);
+}
+
+@media (max-width: 1020px) {
+  .study-flashcards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .study-flashcards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ============================================================================
+   PRO MODULES: SPEED DRILL, WEAK AREAS, PASS-READINESS GAUGE & LPM/PACKET SANDBOX
+   ============================================================================ */
+.pro-kpi-strip {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.pro-mini-kpi {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+.pro-mini-kpi strong {
+  font-size: 15px;
+}
+.pro-drill-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.pro-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pro-control-group label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+.pro-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.pro-drill-arena {
+  padding: 22px 24px;
+  border-top: 2px solid var(--cisco-cyan);
+}
+.pro-drill-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.pro-drill-prompt {
+  margin: 0 0 16px;
+  font-size: 19px;
+  line-height: 1.45;
+  color: #ffffff;
+}
+.pro-drill-options,
+.pro-weak-opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pro-weak-opts {
+  grid-template-columns: 1fr;
+}
+.pro-drill-opt {
+  padding: 13px 15px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid var(--border-subtle);
+  color: #f1f5f9;
+  font-size: 13.8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.pro-drill-opt:hover {
+  border-color: var(--cisco-cyan);
+  background: rgba(0, 188, 235, 0.12);
+}
+.pro-drill-opt.is-selected {
+  border-color: var(--cisco-cyan);
+  background: rgba(0, 188, 235, 0.18);
+}
+.pro-drill-opt.is-correct {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.2);
+}
+.pro-drill-opt.is-wrong {
+  border-color: #f43f5e;
+  background: rgba(244, 63, 94, 0.2);
+}
+.pro-opt-key {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgba(0, 188, 235, 0.18);
+  color: #7dd3fc;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.pro-drill-fb {
+  margin-top: 14px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pro-drill-fb.ok {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #d1fae5;
+}
+.pro-drill-fb.bad {
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(244, 63, 94, 0.4);
+  color: #ffe4e6;
+}
+.pro-drill-summary {
+  text-align: center;
+}
+
+/* Weak Areas List */
+.pro-weak-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pro-weak-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Pass-Readiness Predictor Card (Dashboard) */
+.pro-readiness-card {
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+  align-items: center;
+  background: linear-gradient(145deg, rgba(17, 30, 56, 0.94), rgba(11, 18, 33, 0.96));
+  border-top: 2px solid var(--cisco-cyan);
+}
+.pro-readiness-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.pro-gauge-svg {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+}
+.pro-readiness-plan {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(9, 14, 27, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.pro-plan-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--cisco-cyan);
+  margin-bottom: 6px;
+}
+.pro-plan-list {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 12.6px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+.pro-plan-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+/* Live LPM & Packet-Walk Sandboxes inside Study Materials */
+.pro-sandbox-card {
+  padding: 16px 18px;
+  margin: 0 0 18px;
+  border: 1px solid rgba(0, 188, 235, 0.35);
+  background: linear-gradient(155deg, rgba(13, 24, 46, 0.95), rgba(9, 14, 27, 0.98));
+}
+.pro-lpm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.pro-lpm-input {
+  max-width: 210px;
+  padding-left: 12px !important;
+  font-family: var(--font-mono);
+}
+.pro-lpm-winner-row {
+  background: rgba(16, 185, 129, 0.14) !important;
+}
+.pro-pw-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.pro-pw-cell {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pro-pw-cell span {
+  font-size: 10.8px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+.pro-pw-cell strong {
+  font-size: 12.6px;
+  word-break: break-word;
+}
+
+@media (max-width: 900px) {
+  .pro-readiness-card {
+    grid-template-columns: 1fr;
+  }
+  .pro-drill-options,
+  .pro-pw-grid {
+    grid-template-columns: 1fr;
+  }
+}

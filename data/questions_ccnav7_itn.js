@@ -6,22 +6,6 @@
 
   const ITN_QUESTIONS = [
     {
-      id: "ITN-01",
-      sectionCode: "1.0",
-      section: "1.0 Network Fundamentals",
-      subtopic: "CCNA v7 ITN — OSI & Encapsulation",
-      ccnaV7Course: "ITN",
-      stem: "During data encapsulation down the OSI model on a sending host, which Protocol Data Unit (PDU) order is correct from Layer 4 down to Layer 1?",
-      options: [
-        { key: "A", text: "Segment → Packet → Frame → Bits" },
-        { key: "B", text: "Packet → Segment → Frame → Bits" },
-        { key: "C", text: "Frame → Packet → Segment → Bits" },
-        { key: "D", text: "Segment → Frame → Packet → Bits" }
-      ],
-      correct: "A",
-      explanation: "Encapsulation wraps application Data into Layer 4 Segments (or Datagrams), Layer 3 Packets, Layer 2 Frames, and finally Layer 1 Bits on the physical medium."
-    },
-    {
       id: "ITN-02",
       sectionCode: "1.0",
       section: "1.0 Network Fundamentals",
@@ -100,22 +84,6 @@
       ],
       correct: "A",
       explanation: "Twisting pairs of copper wires creates opposing magnetic fields that cancel external EMI/RFI and minimize crosstalk between pairs (max UTP length remains 100m)."
-    },
-    {
-      id: "ITN-07",
-      sectionCode: "1.0",
-      section: "1.0 Network Fundamentals",
-      subtopic: "CCNA v7 ITN — Straight-Through vs Crossover",
-      ccnaV7Course: "ITN",
-      stem: "Without Auto-MDIX enabled, which pair of devices requires an Ethernet crossover cable (T568A on one end, T568B on the other)?",
-      options: [
-        { key: "A", text: "Switch to Switch (or Router to PC)" },
-        { key: "B", text: "PC to Switch" },
-        { key: "C", text: "Router to Switch" },
-        { key: "D", text: "Wireless AP to Switch" }
-      ],
-      correct: "A",
-      explanation: "Like devices that transmit on the same pins (Switch-to-Switch, Router-to-Router, PC-to-PC, Router-to-PC) require a crossover cable unless Auto-MDIX automatically swaps Tx/Rx."
     },
     {
       id: "ITN-08",
@@ -234,38 +202,6 @@
       ],
       correct: ["A", "B"],
       explanation: "Switches ALWAYS learn from the SOURCE MAC address of incoming frames. When the destination MAC is unknown (or broadcast FF:FF:FF:FF:FF:FF), the switch floods the frame out every port in that VLAN except the ingress port."
-    },
-    {
-      id: "ITN-15",
-      sectionCode: "2.0",
-      section: "2.0 Network Access",
-      subtopic: "CCNA v7 ITN — Store-and-Forward vs Cut-Through",
-      ccnaV7Course: "ITN",
-      stem: "What is the primary advantage of Store-and-Forward switching compared to Cut-Through switching?",
-      options: [
-        { key: "A", text: "It receives the entire frame and verifies the FCS (CRC) checksum before forwarding, preventing corrupt frames from wasting bandwidth." },
-        { key: "B", text: "It forwards frames immediately after reading only the first 6 bytes (destination MAC) for lowest latency." },
-        { key: "C", text: "It eliminates the need for a MAC address table." },
-        { key: "D", text: "It allows half-duplex hubs to run at 10 Gbps." }
-      ],
-      correct: "A",
-      explanation: "Store-and-Forward buffers the full frame to perform CRC/FCS error checking (and supports mixed-speed ports and QoS buffering). Cut-Through starts forwarding after reading the destination MAC for ultra-low latency but may forward corrupted frames."
-    },
-    {
-      id: "ITN-16",
-      sectionCode: "1.0",
-      section: "1.0 Network Fundamentals",
-      subtopic: "CCNA v7 ITN — IPv4 Header & TTL",
-      ccnaV7Course: "ITN",
-      stem: "What is the purpose of the Time-to-Live (TTL) field in an IPv4 packet header (and Hop Limit in IPv6)?",
-      options: [
-        { key: "A", text: "Prevents routing loops from letting packets circulate forever; each router decrements it by 1 and drops the packet at 0." },
-        { key: "B", text: "Measures the exact round-trip latency in milliseconds." },
-        { key: "C", text: "Controls how long a DHCP lease remains valid." },
-        { key: "D", text: "Sets the TCP retransmission timeout on the destination host." }
-      ],
-      correct: "A",
-      explanation: "Every Layer 3 router decrements IPv4 TTL (or IPv6 Hop Limit) by 1. If it reaches 0, the router discards the packet and replies with an ICMP Time Exceeded message (used by traceroute)."
     },
     {
       id: "ITN-17",
@@ -561,22 +497,6 @@
       ],
       correct: "A",
       explanation: "Traceroute starts with TTL=1 (first router drops it and replies ICMP Time Exceeded), then TTL=2, TTL=3, etc., until reaching the destination (which replies ICMP Echo Reply or Port Unreachable)."
-    },
-    {
-      id: "ITN-35",
-      sectionCode: "1.0",
-      section: "1.0 Network Fundamentals",
-      subtopic: "CCNA v7 ITN — Ping Loopback Diagnostic",
-      ccnaV7Course: "ITN",
-      stem: "What does a successful 'ping 127.0.0.1' (or 'ping ::1') verify on a workstation?",
-      options: [
-        { key: "A", text: "The local host's internal TCP/IP protocol stack is installed and functioning properly." },
-        { key: "B", text: "The Ethernet cable is plugged into a working switchport." },
-        { key: "C", text: "The default gateway router is reachable." },
-        { key: "D", text: "DNS resolution is working properly." }
-      ],
-      correct: "A",
-      explanation: "127.0.0.1 (IPv4) and ::1 (IPv6) test only the host's internal TCP/IP stack without sending packets onto the physical cable."
     },
     {
       id: "ITN-36",

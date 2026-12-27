@@ -316,22 +316,6 @@
       explanation: "All physical member ports in an EtherChannel must have matching speed, duplex, switchport mode (access/trunk), native VLAN, and allowed VLAN list. Channel-group numbers are locally significant and do NOT have to match across switches."
     },
     {
-      id: "SRWE-20",
-      sectionCode: "4.0",
-      section: "4.0 IP Services",
-      subtopic: "CCNA v7 SRWE — DHCPv4 DORA Order",
-      ccnaV7Course: "SRWE",
-      stem: "What is the exact four-message sequence (DORA) a client uses to obtain a brand-new IPv4 lease from a DHCPv4 server?",
-      options: [
-        { key: "A", text: "DHCPDISCOVER → DHCPOFFER → DHCPREQUEST → DHCPACK" },
-        { key: "B", text: "DHCPREQUEST → DHCPOFFER → DHCPDISCOVER → DHCPACK" },
-        { key: "C", text: "DHCPDISCOVER → DHCPREQUEST → DHCPOFFER → DHCPACK" },
-        { key: "D", text: "DHCPOFFER → DHCPDISCOVER → DHCPACK → DHCPREQUEST" }
-      ],
-      correct: "A",
-      explanation: "DORA: Client broadcasts Discover → Server replies Offer → Client broadcasts Request (confirming chosen offer) → Server sends Acknowledge (ACK)."
-    },
-    {
       id: "SRWE-21",
       sectionCode: "4.0",
       section: "4.0 IP Services",

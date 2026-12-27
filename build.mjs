@@ -29,7 +29,11 @@ async function main() {
     "index.html",
     "styles.css",
     "app.js",
+    "features_pro.js",
     "auth-client.bundle.js",
+    "manifest.webmanifest",
+    "sw.js",
+    "icon.svg",
   ];
 
   for (const file of staticFiles) {

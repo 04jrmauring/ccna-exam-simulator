@@ -258,33 +258,95 @@
     }
   }
 
+  function isEndpointNode(nd) {
+    if (!nd) return false;
+    const t = String(nd.type || "").toLowerCase();
+    return t === "pc" || t === "server" || t === "host" || t === "laptop" || t === "phone";
+  }
+
+  function setPtDeviceTab(tabName) {
+    document.querySelectorAll(".pt-dtab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.dtab === tabName);
+    });
+    const panes = {
+      cli: el.ptCliPane,
+      config: el.ptConfigPane,
+      physical: el.ptPhysicalPane,
+      desktop: el.ptDesktopPane,
+    };
+    Object.entries(panes).forEach(([k, pane]) => {
+      if (pane) pane.classList.toggle("hidden", k !== tabName);
+    });
+    if (tabName === "cli" && el.cliHiddenInput) {
+      setTimeout(() => el.cliHiddenInput.focus(), 20);
+    }
+  }
+
+  function extractIpFromSub(sub) {
+    const m = String(sub || "").match(/\b(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?\b/);
+    if (!m) return { ip: "", mask: "255.255.255.0", gw: "" };
+    const ip = m[1];
+    const p = m[2] ? Number(m[2]) : 24;
+    const maskInt = p === 0 ? 0 : (0xffffffff << (32 - p)) >>> 0;
+    const mask = [(maskInt >>> 24) & 255, (maskInt >>> 16) & 255, (maskInt >>> 8) & 255, maskInt & 255].join(".");
+    const parts = ip.split(".");
+    const gw = `${parts[0]}.${parts[1]}.${parts[2]}.1`;
+    return { ip, mask, gw: gw === ip ? `${parts[0]}.${parts[1]}.${parts[2]}.254` : gw };
+  }
+
   function createLabSessionState(lab) {
     const completedIds = new Set();
     lab.objectives.forEach((o) => {
       if (o.preCompleted) completedIds.add(o.id);
     });
-    const devList = lab.devices && lab.devices.length ? lab.devices : [lab.deviceName || "R1"];
+    const targetDevs = lab.devices && lab.devices.length ? lab.devices : [lab.deviceName || "R1"];
+    const allNodeNames = [];
+    targetDevs.forEach((d) => {
+      if (d && !allNodeNames.includes(d)) allNodeNames.push(d);
+    });
+    (lab.nodes || []).forEach((nd) => {
+      if (nd && nd.label && !allNodeNames.includes(nd.label)) allNodeNames.push(nd.label);
+    });
+
     const deviceSessions = {};
-    devList.forEach((devName) => {
+    allNodeNames.forEach((devName) => {
+      const nd = (lab.nodes || []).find((n) => n.label === devName);
+      const isPc = isEndpointNode(nd);
+      const net = extractIpFromSub(nd ? nd.sub : "");
       deviceSessions[devName] = {
         deviceName: devName,
+        nodeType: nd ? nd.type : "router",
+        isEndpoint: isPc,
         mode: "user",
         prompt: `${devName}>`,
         appliedConfigs: [],
+        pcNet: {
+          mode: "static",
+          ip: net.ip || "192.168.1.10",
+          mask: net.mask || "255.255.255.0",
+          gw: net.gw || "192.168.1.1",
+          dns: "8.8.8.8",
+        },
+        pcPromptHistory: [
+          `Cisco Packet Tracer PC Command Line 1.0 — ${devName}`,
+          `Type 'ipconfig', 'ipconfig /all', 'ping <ip>', 'tracert <ip>', 'arp -a', 'nslookup <host>', 'ssh -l <user> <ip>', or 'help'.`,
+        ],
         history: [
           {
             type: "out",
-            text: `Cisco IOS Software — ${devName} Console (${lab.id})\nUser EXEC mode. Type 'enable' (or 'en') -> 'configure terminal' (or 'conf t') to begin configuring ${devName}.\nType '?' anytime for full context-sensitive IOS command help.`,
+            text: isPc
+              ? `${devName} Endpoint Console (${lab.id}) — Switch to the 'Desktop' tab for Packet Tracer IP Configuration & Command Prompt, or run IOS commands here.`
+              : `Cisco IOS Software — ${devName} Console (${lab.id})\nUser EXEC mode. Type 'enable' (or 'en') -> 'configure terminal' (or 'conf t') to configure ${devName}.\nFull CCNA 200-301 command set active. Type '?' anytime for context-sensitive IOS help.`,
           },
         ],
         cmdHistory: [],
         cmdCursor: -1,
       };
     });
-    const primaryNode = lab.nodes.find((n) => n.label === devList[0]) || lab.nodes.find((n) => n.selected) || lab.nodes[0];
+    const primaryNode = lab.nodes.find((n) => n.label === targetDevs[0]) || lab.nodes.find((n) => n.selected) || lab.nodes[0];
     return {
       lab,
-      activeDevice: devList[0],
+      activeDevice: targetDevs[0],
       deviceSessions,
       completedIds,
       savedDevices: new Set(),
@@ -1027,21 +1089,34 @@
       });
     }
 
-    // Multi-Device Switcher Bar in PT Device Window
+    // Multi-Device Switcher Bar in PT Device Window (Shows ALL topology devices — click any to open!)
     const switcher = document.getElementById("ptDeviceSwitcher");
     if (switcher) {
-      switcher.innerHTML = `<span class="pt-switcher-label">Configure Devices (${devs.length}):</span>`;
-      devs.forEach((devName) => {
-        const dDone = isDeviceSolved(ls, devName);
-        const dCfg = isDeviceConfigured(ls, devName);
+      const allSessionNames = Object.keys(ls.deviceSessions || {});
+      const targetSet = new Set(devs);
+      switcher.innerHTML = `<span class="pt-switcher-label">Topology Devices (${allSessionNames.length}):</span>`;
+      allSessionNames.forEach((devName) => {
+        const isTarget = targetSet.has(devName);
+        const sObj = ls.deviceSessions[devName];
+        const dDone = isTarget && isDeviceSolved(ls, devName);
+        const dCfg = isTarget && isDeviceConfigured(ls, devName);
         const dSaved = Boolean(ls.savedDevices && ls.savedDevices.has(devName));
         const pill = document.createElement("button");
         pill.type = "button";
         pill.className = `pt-dev-pill${devName === ls.activeDevice ? " active" : ""}${!hideLabGrading && dDone ? " done" : ""}`;
-        pill.innerHTML = hideLabGrading
-          ? `<span>${escapeHtml(devName)}</span><span class="pt-dev-count">${dSaved ? "SAVED" : "CLI"}</span>`
-          : `<span>${escapeHtml(devName)}</span><span class="pt-dev-count">${dDone ? "✓ SAVED" : dCfg ? "SAVE!" : "CLI"}</span>`;
-        pill.addEventListener("click", () => switchLabDevice(ls, devName));
+        const badge = sObj && sObj.isEndpoint
+          ? "PC"
+          : !isTarget
+            ? "CLI"
+            : hideLabGrading
+              ? (dSaved ? "SAVED" : "CLI ★")
+              : (dDone ? "✓ SAVED" : dCfg ? "SAVE!" : "CLI ★");
+        pill.innerHTML = `<span>${escapeHtml(devName)}</span><span class="pt-dev-count">${badge}</span>`;
+        pill.addEventListener("click", () => {
+          switchLabDevice(ls, devName);
+          if (sObj && sObj.isEndpoint) setPtDeviceTab("desktop");
+          else setPtDeviceTab("cli");
+        });
         switcher.appendChild(pill);
       });
     }
@@ -1165,23 +1240,27 @@
     });
   }
 
-  // Scale lab coordinates from 460x238 to Packet Tracer 680x285 spacious canvas
+  // Scale lab coordinates from 460x238 to spacious Packet Tracer 840x360 blueprint canvas
   function scalePtCoords(x, y) {
     return {
-      cx: Math.round((x / 460) * 560 + 62),
-      cy: Math.round((y / 238) * 205 + 32),
+      cx: Math.round((x / 460) * 670 + 85),
+      cy: Math.round((y / 238) * 242 + 52),
     };
   }
+
+  let ptCanvasZoom = 1;
+  let ptShowLinkLabels = true;
+  let ptCanvasExpanded = false;
 
   function renderPacketTracerCanvas(ls) {
     const { lab } = ls;
     const solved = isLabSolved(ls);
 
     const statusCol = (st) => {
-      if (solved && st === "red") return "#16a34a";
-      if (st === "blue" || st === "green") return "#16a34a";
-      if (st === "orange") return "#f97316";
-      return "#dc2626";
+      if (solved && st === "red") return "#22c55e";
+      if (st === "blue" || st === "green") return "#22c55e";
+      if (st === "orange") return "#f59e0b";
+      return "#ef4444";
     };
 
     // Map node center points
@@ -1191,83 +1270,133 @@
       nodePos[nd.id] = p;
     });
 
-    let svg = "";
+    let svg = `
+      <defs>
+        <filter id="ptGlow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#020617" flood-opacity="0.65" />
+        </filter>
+        <linearGradient id="ptRouterTop" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#38bdf8" />
+          <stop offset="100%" stop-color="#0284c7" />
+        </linearGradient>
+        <linearGradient id="ptSwitchTop" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#22d3ee" />
+          <stop offset="100%" stop-color="#0369a1" />
+        </linearGradient>
+      </defs>
+    `;
 
-    // Draw Links with Classic Packet Tracer Cables & Green/Red/Orange Triangles
+    // Draw Links with Realistic Packet Tracer Cables (Copper, Fiber, Serial, EtherChannel) & High-Contrast LEDs
+    const labelPlacements = [];
     lab.links.forEach((lk, idx) => {
       const p1 = scalePtCoords(lk.x1, lk.y1);
       const p2 = scalePtCoords(lk.x2, lk.y2);
       const col = statusCol(lk.status);
       const isAlert = lk.status === "red" && !solved;
-      const strokeStyle = isAlert ? 'stroke="#dc2626" stroke-dasharray="6 4"' : 'stroke="#1e293b"';
+      const lblRaw = String(lk.label || "");
+      const isBundle = /po\d|ether|channel/i.test(lblRaw);
+      const isFiber = /fiber|10g|sfp|te\d|fo/i.test(lblRaw);
+      const isSerial = /\bs\d|serial|wan/i.test(lblRaw);
 
-      // Cable line (double line if EtherChannel Po1!)
-      const isBundle = /po\d|ether|channel/i.test(lk.label);
+      const cableStroke = isAlert
+        ? "#ef4444"
+        : isFiber
+          ? "#f59e0b"
+          : isSerial
+            ? "#f43f5e"
+            : "#64748b";
+      const dashAttr = isAlert ? 'stroke-dasharray="7 4"' : isFiber ? 'stroke-dasharray="10 3"' : "";
+
       if (isBundle) {
-        svg += `<line x1="${p1.cx}" y1="${p1.cy - 4}" x2="${p2.cx}" y2="${p2.cy - 4}" stroke="#0f172a" stroke-width="2" />`;
-        svg += `<line x1="${p1.cx}" y1="${p1.cy + 4}" x2="${p2.cx}" y2="${p2.cy + 4}" stroke="#0f172a" stroke-width="2" />`;
-        const mx = (p1.cx + p2.cx) / 2;
-        const my = (p1.cy + p2.cy) / 2;
-        svg += `<ellipse cx="${mx}" cy="${my}" rx="9" ry="13" fill="none" stroke="#0284c7" stroke-width="2" />`;
+        svg += `<line x1="${p1.cx}" y1="${p1.cy - 4.5}" x2="${p2.cx}" y2="${p2.cy - 4.5}" stroke="#38bdf8" stroke-width="2.4" />`;
+        svg += `<line x1="${p1.cx}" y1="${p1.cy + 4.5}" x2="${p2.cx}" y2="${p2.cy + 4.5}" stroke="#38bdf8" stroke-width="2.4" />`;
+        const mx = Math.round((p1.cx + p2.cx) / 2);
+        const my = Math.round((p1.cy + p2.cy) / 2);
+        svg += `<ellipse cx="${mx}" cy="${my}" rx="11" ry="15" fill="none" stroke="#00bceb" stroke-width="2.2" />`;
       } else {
-        svg += `<line x1="${p1.cx}" y1="${p1.cy}" x2="${p2.cx}" y2="${p2.cy}" ${strokeStyle} stroke-width="2.2" />`;
+        svg += `<line x1="${p1.cx}" y1="${p1.cy}" x2="${p2.cx}" y2="${p2.cy}" stroke="${cableStroke}" ${dashAttr} stroke-width="2.8" stroke-linecap="round" />`;
       }
 
-      // Animated PDU envelope dot when link is up
+      // Animated PDU pulse dot when link is active
       if (!isAlert) {
-        svg += `<circle r="3.4" fill="#0284c7"><animateMotion dur="${2.6 + idx * 0.4}s" repeatCount="indefinite" path="M ${p1.cx} ${p1.cy} L ${p2.cx} ${p2.cy}"/></circle>`;
+        svg += `<circle r="3.6" fill="#38bdf8"><animateMotion dur="${2.4 + idx * 0.35}s" repeatCount="indefinite" path="M ${p1.cx} ${p1.cy} L ${p2.cx} ${p2.cy}"/></circle>`;
       }
 
-      // Packet Tracer Triangular Link Status Indicators near both endpoints!
+      // Crisp Packet Tracer Link Status Indicators (Green Triangles / Orange STP Circles / Red Triangles)
       const dx = p2.cx - p1.cx;
       const dy = p2.cy - p1.cy;
-      const t1x = Math.round(p1.cx + dx * 0.24);
-      const t1y = Math.round(p1.cy + dy * 0.24);
-      const t2x = Math.round(p1.cx + dx * 0.76);
-      const t2y = Math.round(p1.cy + dy * 0.76);
+      const t1x = Math.round(p1.cx + dx * 0.23);
+      const t1y = Math.round(p1.cy + dy * 0.23);
+      const t2x = Math.round(p1.cx + dx * 0.77);
+      const t2y = Math.round(p1.cy + dy * 0.77);
 
       if (lk.status === "orange" && !solved) {
-        svg += `<circle cx="${t1x}" cy="${t1y}" r="5.2" fill="#f97316" stroke="#fff" stroke-width="1.3"/>`;
-        svg += `<circle cx="${t2x}" cy="${t2y}" r="5.2" fill="#f97316" stroke="#fff" stroke-width="1.3"/>`;
+        svg += `<circle cx="${t1x}" cy="${t1y}" r="5.8" fill="#f59e0b" stroke="#0f172a" stroke-width="1.6"/>`;
+        svg += `<circle cx="${t2x}" cy="${t2y}" r="5.8" fill="#f59e0b" stroke="#0f172a" stroke-width="1.6"/>`;
       } else {
-        svg += `<polygon points="${t1x},${t1y - 6} ${t1x - 5.5},${t1y + 4.5} ${t1x + 5.5},${t1y + 4.5}" fill="${col}" stroke="#ffffff" stroke-width="1.1"/>`;
-        svg += `<polygon points="${t2x},${t2y - 6} ${t2x - 5.5},${t2y + 4.5} ${t2x + 5.5},${t2y + 4.5}" fill="${col}" stroke="#ffffff" stroke-width="1.1"/>`;
+        svg += `<polygon points="${t1x},${t1y - 6.5} ${t1x - 6},${t1y + 5} ${t1x + 6},${t1y + 5}" fill="${col}" stroke="#0f172a" stroke-width="1.4"/>`;
+        svg += `<polygon points="${t2x},${t2y - 6.5} ${t2x - 6},${t2y + 5} ${t2x + 6},${t2y + 5}" fill="${col}" stroke="#0f172a" stroke-width="1.4"/>`;
       }
 
-      // Port Label Pill (auto-sized so long interface / IP labels never clip)
-      const mx = Math.round((p1.cx + p2.cx) / 2);
-      const my = Math.round((p1.cy + p2.cy) / 2);
-      const lblStr = String(lk.label || "");
-      const lw = Math.max(74, Math.round(lblStr.length * 6.9 + 18));
-      svg += `<rect x="${Math.round(mx - lw / 2)}" y="${my - 11}" width="${lw}" height="20" rx="5" fill="#ffffff" fill-opacity="0.96" stroke="#475569" stroke-width="1.2"/>`;
-      svg += `<text x="${mx}" y="${my + 2.8}" text-anchor="middle" fill="#0f172a" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">${escapeHtml(lblStr)}</text>`;
+      // High-Contrast, Non-Overlapping Interface Label Pill
+      if (ptShowLinkLabels && lblRaw) {
+        let mx = Math.round((p1.cx + p2.cx) / 2);
+        let my = Math.round((p1.cy + p2.cy) / 2);
+        // Nudge vertically if another label sits close by
+        for (const prev of labelPlacements) {
+          if (Math.abs(prev.x - mx) < 75 && Math.abs(prev.y - my) < 24) {
+            my += my >= prev.y ? 24 : -24;
+          }
+        }
+        labelPlacements.push({ x: mx, y: my });
+        const lw = Math.max(82, Math.round(lblRaw.length * 7.4 + 22));
+        svg += `<rect x="${Math.round(mx - lw / 2)}" y="${my - 12}" width="${lw}" height="23" rx="6" fill="#0b1326" fill-opacity="0.96" stroke="${isAlert ? "#ef4444" : "#38bdf8"}" stroke-width="1.35" filter="url(#ptGlow)"/>`;
+        svg += `<text x="${mx}" y="${my + 3.8}" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="11.4" font-weight="700">${escapeHtml(lblRaw)}</text>`;
+      }
     });
 
-    // Draw Authentic Cisco Packet Tracer Device Icons (with CLI badge for configurable devices)
+    // Draw Realistic 3D-Shaded Cisco Hardware Icons (Every Device Clickable to Open Console/Desktop!)
+    const targetDevSet = new Set(getLabDeviceList(ls));
     lab.nodes.forEach((nd) => {
       const p = nodePos[nd.id];
       const isSelected = ls.selectedNodeId === nd.id || nd.label === ls.activeDevice;
-      const isCfg = Boolean(ls.deviceSessions[nd.label]);
-      svg += `<g class="pt-node${isSelected ? " selected" : ""}" data-nodeid="${nd.id}" transform="translate(${p.cx}, ${p.cy})">`;
-      svg += `<rect class="pt-node-halo" x="-52" y="-34" width="104" height="88" rx="10" />`;
+      const isTarget = targetDevSet.has(nd.label);
+      const isEndpoint = isEndpointNode(nd);
+      const devSolved = isTarget && isDeviceSolved(ls, nd.label);
+      const badgeText = devSolved ? "✓ DONE" : isEndpoint ? "PC" : isTarget ? "CLI ★" : "CLI";
+      const badgeFill = devSolved ? "#16a34a" : isEndpoint ? "#6366f1" : isTarget ? "#0284c7" : "#334155";
+
+      svg += `<g class="pt-node${isSelected ? " selected" : ""}" data-nodeid="${nd.id}" transform="translate(${p.cx}, ${p.cy})" filter="url(#ptGlow)">`;
+      svg += `<rect class="pt-node-halo" x="-58" y="-38" width="116" height="106" rx="12" />`;
       svg += getCiscoPtDeviceSvg(nd.type);
-      if (isCfg) {
-        svg += `<rect x="14" y="-31" width="38" height="16" rx="4" fill="${solved ? "#16a34a" : "#0284c7"}" stroke="#ffffff" stroke-width="1"/>`;
-        svg += `<text x="33" y="-20" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="8.2" font-weight="800">${solved ? "✓ DONE" : "CLI"}</text>`;
-      }
-      svg += `<text x="0" y="33" text-anchor="middle" fill="#0f172a" font-size="12" font-weight="800">${escapeHtml(nd.label)}</text>`;
+
+      // Actionable Device Badge (Every node can be opened!)
+      svg += `<rect x="16" y="-34" width="42" height="17" rx="5" fill="${badgeFill}" stroke="#e0f2fe" stroke-width="1"/>`;
+      svg += `<text x="37" y="-22.5" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="8.8" font-weight="800">${badgeText}</text>`;
+
+      // High-Contrast Device Nameplate
+      const nameStr = String(nd.label || "");
+      const nw = Math.max(54, Math.round(nameStr.length * 8.2 + 18));
+      svg += `<rect x="${Math.round(-nw / 2)}" y="22" width="${nw}" height="20" rx="5" fill="#0f172a" fill-opacity="0.95" stroke="${isSelected ? "#38bdf8" : "#475569"}" stroke-width="1.2"/>`;
+      svg += `<text x="0" y="35.8" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="12.5" font-weight="800">${escapeHtml(nameStr)}</text>`;
+
+      // Crisp IP / VLAN Sub-Badge
       const subStr = String(nd.sub || "");
       if (subStr) {
-        const sw = Math.max(60, Math.round(subStr.length * 6.4 + 14));
-        svg += `<rect x="${Math.round(-sw / 2)}" y="38" width="${sw}" height="16" rx="4" fill="#0f172a" fill-opacity="0.9" stroke="#38bdf8" stroke-width="0.9"/>`;
-        svg += `<text x="0" y="49.5" text-anchor="middle" fill="#e0f2fe" font-size="9.8" font-family="JetBrains Mono, monospace" font-weight="700">${escapeHtml(subStr)}</text>`;
+        const sw = Math.max(68, Math.round(subStr.length * 6.9 + 18));
+        svg += `<rect x="${Math.round(-sw / 2)}" y="45" width="${sw}" height="19" rx="5" fill="#111c33" fill-opacity="0.96" stroke="#00bceb" stroke-width="1"/>`;
+        svg += `<text x="0" y="58" text-anchor="middle" fill="#7dd3fc" font-size="10.6" font-family="JetBrains Mono, monospace" font-weight="700">${escapeHtml(subStr)}</text>`;
       }
       svg += `</g>`;
     });
 
     el.topologySvg.innerHTML = svg;
+    el.topologySvg.style.transform = `scale(${ptCanvasZoom})`;
+    el.topologySvg.style.transformOrigin = "center center";
+    const stageEl = document.getElementById("ptCanvasStage");
+    if (stageEl) stageEl.classList.toggle("expanded", ptCanvasExpanded);
 
-    // Bind Click on Devices (Switches active CLI console when clicking any configurable device!)
+    // Bind Click on EVERY Device (Opens CLI for any Router/Switch/FW/WLC, or Desktop/Prompt for any PC/Server!)
     el.topologySvg.querySelectorAll(".pt-node").forEach((g) => {
       g.addEventListener("click", () => {
         const nd = lab.nodes.find((n) => n.id === g.dataset.nodeid);
@@ -1279,67 +1408,176 @@
           showToast(`PDU Ping to ${nd.label}: ${ok ? "Successful" : "Failed (policy/config incomplete)"}`);
           renderPacketTracerCanvas(ls);
           renderDevicePanes(ls);
-        } else if (ls.deviceSessions[nd.label]) {
-          el.ptPduStatus.innerHTML = `Opened CLI Console for <strong>${escapeHtml(nd.label)}</strong> (${escapeHtml(nd.sub)}).`;
-          switchLabDevice(ls, nd.label);
         } else {
-          el.ptPduStatus.innerHTML = `Inspecting endpoint <strong>${escapeHtml(nd.label)}</strong> (${escapeHtml(nd.sub)}) — console stays on <strong>${escapeHtml(ls.activeDevice)}</strong>.`;
-          renderPacketTracerCanvas(ls);
-          renderDevicePanes(ls);
+          switchLabDevice(ls, nd.label);
+          if (isEndpointNode(nd)) {
+            setPtDeviceTab("desktop");
+            el.ptPduStatus.innerHTML = `Opened Packet Tracer Desktop &amp; Command Prompt for <strong>${escapeHtml(nd.label)}</strong> (${escapeHtml(nd.sub)}).`;
+          } else {
+            setPtDeviceTab("cli");
+            el.ptPduStatus.innerHTML = `Opened Cisco IOS CLI Console for <strong>${escapeHtml(nd.label)}</strong> (${escapeHtml(nd.sub)}).`;
+          }
         }
       });
     });
   }
 
-  // Authentic Cisco Packet Tracer Vector Icons (Router Cylinder, Catalyst Switch Box, Server Tower, PC)
+  // Authentic 3D-Shaded Cisco Packet Tracer Vector Icons (Router, Switch, MLS, Firewall, WLC/AP, Server, PC)
   function getCiscoPtDeviceSvg(type) {
-    if (type === "router") {
+    const t = String(type || "").toLowerCase();
+    if (t === "router") {
       return `
-        <ellipse cx="0" cy="8" rx="24" ry="10" fill="#0369a1" stroke="#0c4a6e" stroke-width="1.4"/>
-        <rect x="-24" y="-8" width="48" height="16" fill="#0284c7" stroke="#0c4a6e" stroke-width="1.2"/>
-        <ellipse cx="0" cy="-8" rx="24" ry="10" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.4"/>
-        <path d="M-11 -11 L-3 -8 L-11 -5 M11 -11 L3 -8 L11 -5 M-4 -14 L0 -10 L4 -14 M-4 -2 L0 -6 L4 -2" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="0" cy="10" rx="28" ry="11" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.3"/>
+        <rect x="-28" y="-9" width="56" height="19" fill="#0369a1" stroke="#38bdf8" stroke-width="1.1"/>
+        <ellipse cx="0" cy="-9" rx="28" ry="11" fill="url(#ptRouterTop)" stroke="#e0f2fe" stroke-width="1.4"/>
+        <path d="M-13 -12 L-4 -9 L-13 -6 M13 -12 L4 -9 L13 -6 M-4 -15 L0 -11 L4 -15 M-4 -3 L0 -7 L4 -3" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="-18" cy="3" r="2.2" fill="#22c55e"/>
+        <circle cx="-11" cy="3" r="2.2" fill="#38bdf8"/>
       `;
     }
-    if (type === "switch") {
+    if (t === "switch" || t === "mls" || t === "l3switch") {
       return `
-        <polygon points="-28,-8 -18,-18 28,-18 18,-8" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.3"/>
-        <rect x="-28" y="-8" width="46" height="18" fill="#0284c7" stroke="#0c4a6e" stroke-width="1.3"/>
-        <polygon points="18,-8 28,-18 28,0 18,10" fill="#0369a1" stroke="#0c4a6e" stroke-width="1.3"/>
-        <path d="M-14 -14 H10 M6 -16 L11 -14 L6 -12 M14 -10 H-10 M-6 -12 L-11 -10 L-6 -8" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <polygon points="-32,-9 -21,-20 32,-20 21,-9" fill="url(#ptSwitchTop)" stroke="#e0f2fe" stroke-width="1.3"/>
+        <rect x="-32" y="-9" width="53" height="20" fill="#0369a1" stroke="#38bdf8" stroke-width="1.3"/>
+        <polygon points="21,-9 32,-20 32,0 21,11" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.3"/>
+        <path d="M-16 -15 H12 M7 -17.5 L12 -15 L7 -12.5 M16 -11 H-12 M-7 -13.5 L-12 -11 L-7 -8.5" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="-26" y="-2" width="38" height="7" rx="1.5" fill="#091326" stroke="#38bdf8" stroke-opacity="0.5" stroke-width="0.8"/>
+        <circle cx="-21" cy="1.5" r="1.8" fill="#22c55e"/>
+        <circle cx="-14" cy="1.5" r="1.8" fill="#22c55e"/>
+        <circle cx="-7" cy="1.5" r="1.8" fill="#22c55e"/>
+        <circle cx="0" cy="1.5" r="1.8" fill="#38bdf8"/>
+        <circle cx="7" cy="1.5" r="1.8" fill="#22c55e"/>
       `;
     }
-    if (type === "server") {
+    if (t === "firewall" || t === "asa" || t === "fw") {
       return `
-        <rect x="-15" y="-22" width="30" height="38" rx="3" fill="#1e293b" stroke="#0f172a" stroke-width="1.5"/>
-        <rect x="-10" y="-16" width="20" height="5" rx="1" fill="#38bdf8"/>
-        <rect x="-10" y="-8" width="20" height="5" rx="1" fill="#38bdf8"/>
-        <circle cx="-7" cy="6" r="2.2" fill="#22c55e"/>
-        <circle cx="-1" cy="6" r="2.2" fill="#22c55e"/>
-        <rect x="4" y="4" width="6" height="4" rx="1" fill="#64748b"/>
+        <rect x="-26" y="-18" width="52" height="32" rx="4" fill="#991b1b" stroke="#fca5a5" stroke-width="1.5"/>
+        <path d="M-26 -8 H26 M-26 3 H26 M-9 -18 V-8 M9 -18 V-8 M0 -8 V3 M-14 3 V14 M14 3 V14" stroke="#fecaca" stroke-width="1.2" opacity="0.75"/>
+        <circle cx="19" cy="-12" r="2.3" fill="#22c55e"/>
       `;
     }
-    // Desktop PC
+    if (t === "wlc" || t === "ap" || t === "wireless") {
+      return `
+        <rect x="-24" y="-14" width="48" height="24" rx="6" fill="#0f766e" stroke="#5eead4" stroke-width="1.4"/>
+        <path d="M-10 -22 Q0 -30 10 -22 M-6 -18 Q0 -23 6 -18" fill="none" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="0" cy="-2" r="4" fill="#2dd4bf"/>
+      `;
+    }
+    if (t === "server" || t === "cloud") {
+      return `
+        <rect x="-18" y="-24" width="36" height="42" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+        <rect x="-12" y="-18" width="24" height="6" rx="1.5" fill="#0ea5e9"/>
+        <rect x="-12" y="-9" width="24" height="6" rx="1.5" fill="#38bdf8"/>
+        <rect x="-12" y="0" width="24" height="5" rx="1.5" fill="#334155"/>
+        <circle cx="-8" cy="11" r="2.4" fill="#22c55e"/>
+        <circle cx="-1" cy="11" r="2.4" fill="#22c55e"/>
+        <rect x="5" y="9" width="7" height="4" rx="1" fill="#64748b"/>
+      `;
+    }
+    // Desktop PC / Laptop
     return `
-      <rect x="-20" y="-20" width="40" height="26" rx="3" fill="#1e293b" stroke="#0f172a" stroke-width="1.5"/>
-      <rect x="-16" y="-16" width="32" height="18" rx="1.5" fill="#0ea5e9"/>
-      <rect x="-5" y="6" width="10" height="6" fill="#475569"/>
-      <rect x="-15" y="12" width="30" height="4" rx="1.5" fill="#334155"/>
+      <rect x="-23" y="-22" width="46" height="29" rx="4" fill="#1e293b" stroke="#94a3b8" stroke-width="1.5"/>
+      <rect x="-18" y="-17" width="36" height="19" rx="2" fill="#0284c7"/>
+      <path d="M-13 -9 L-8 -6 L-13 -3 M-4 -3 H6" fill="none" stroke="#e0f2fe" stroke-width="1.5" stroke-linecap="round"/>
+      <rect x="-6" y="7" width="12" height="6" fill="#475569"/>
+      <rect x="-17" y="13" width="34" height="4.5" rx="2" fill="#64748b"/>
     `;
+  }
+
+  function runPcPromptCommand(ls, sess, rawCmd) {
+    const cmd = String(rawCmd || "").trim();
+    if (!cmd) return;
+    sess.pcPromptHistory.push(`C:\\> ${cmd}`);
+    const low = cmd.toLowerCase();
+    const net = sess.pcNet || { ip: "192.168.1.10", mask: "255.255.255.0", gw: "192.168.1.1", dns: "8.8.8.8" };
+    const solved = isLabSolved(ls);
+
+    if (low === "cls" || low === "clear") {
+      sess.pcPromptHistory = [`Cisco Packet Tracer PC Command Line 1.0 — ${sess.deviceName}`];
+      return;
+    }
+    if (low === "help" || low === "?") {
+      sess.pcPromptHistory.push(
+        "Available Packet Tracer PC Commands:\n" +
+        "  ipconfig              Display IPv4 address, subnet mask, and default gateway\n" +
+        "  ipconfig /all         Display full NIC details (MAC, DNS, DHCP mode)\n" +
+        "  ping <ip|host>        Send 4 ICMP Echo Requests across the lab topology\n" +
+        "  tracert <ip|host>     Trace Layer 3 router hops to destination\n" +
+        "  arp -a                Display local ARP cache entries\n" +
+        "  nslookup <host>       Query configured DNS server\n" +
+        "  ssh -l <user> <ip>    Open SSH session to a topology router/switch\n" +
+        "  cls                   Clear command prompt screen"
+      );
+      return;
+    }
+    if (low === "ipconfig") {
+      sess.pcPromptHistory.push(
+        `FastEthernet0 Connection:\n   IPv4 Address. . . . . . . . . . . : ${net.ip}\n   Subnet Mask . . . . . . . . . . . : ${net.mask}\n   Default Gateway . . . . . . . . . : ${net.gw}`
+      );
+      return;
+    }
+    if (low === "ipconfig /all") {
+      const macHex = String(sess.deviceName).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) & 0xffff, 0x1a2b).toString(16).padStart(4, "0").toUpperCase();
+      sess.pcPromptHistory.push(
+        `FastEthernet0 Connection:\n   Physical Address. . . . . . . . . : 00D0.BA12.${macHex}\n   DHCP Enabled. . . . . . . . . . . : ${net.mode === "dhcp" ? "Yes" : "No"}\n   IPv4 Address. . . . . . . . . . . : ${net.ip}\n   Subnet Mask . . . . . . . . . . . : ${net.mask}\n   Default Gateway . . . . . . . . . : ${net.gw}\n   DNS Servers . . . . . . . . . . . : ${net.dns}`
+      );
+      return;
+    }
+    if (low.startsWith("ping ")) {
+      const target = cmd.slice(5).trim();
+      const isSelf = target === net.ip || target === "127.0.0.1";
+      const targetExistsInLab = (ls.lab.nodes || []).some((n) => String(n.sub || "").includes(target)) || target === net.gw || target === "8.8.8.8";
+      const ok = isSelf || solved || (targetExistsInLab && (ls.completedIds.size > 0));
+      sess.pcPromptHistory.push(
+        ok
+          ? `Pinging ${target} with 32 bytes of data:\nReply from ${target}: bytes=32 time=1ms TTL=128\nReply from ${target}: bytes=32 time<1ms TTL=128\nReply from ${target}: bytes=32 time<1ms TTL=128\nReply from ${target}: bytes=32 time<1ms TTL=128\nPackets: Sent = 4, Received = 4, Lost = 0 (0% loss)`
+          : `Pinging ${target} with 32 bytes of data:\nRequest timed out.\nRequest timed out.\nRequest timed out.\nRequest timed out.\nPackets: Sent = 4, Received = 0, Lost = 4 (100% loss) — Verify router/switch configs in CLI.`
+      );
+      return;
+    }
+    if (low.startsWith("tracert ")) {
+      const target = cmd.slice(8).trim();
+      sess.pcPromptHistory.push(
+        solved
+          ? `Tracing route to ${target} over a maximum of 30 hops:\n  1    1 ms    1 ms    1 ms  ${net.gw}\n  2    2 ms    1 ms    2 ms  ${target}\nTrace complete.`
+          : `Tracing route to ${target} over a maximum of 30 hops:\n  1    1 ms    1 ms    1 ms  ${net.gw}\n  2     *       *       *    Request timed out.`
+      );
+      return;
+    }
+    if (low.startsWith("arp")) {
+      sess.pcPromptHistory.push(
+        `Internet Address      Physical Address      Type\n  ${net.gw.padEnd(20)}  0001.42AA.0001        dynamic`
+      );
+      return;
+    }
+    if (low.startsWith("nslookup ")) {
+      const host = cmd.slice(9).trim();
+      sess.pcPromptHistory.push(`Server:  dns.corp.local (${net.dns})\nName:    ${host}\nAddress: 203.0.113.80`);
+      return;
+    }
+    if (low.startsWith("ssh ")) {
+      sess.pcPromptHistory.push(`Connecting via SSHv2... Tip: Click the target Router/Switch in the topology to open its direct Cisco IOS CLI Console.`);
+      return;
+    }
+    sess.pcPromptHistory.push(`'${cmd}' is not recognized. Type 'help' for available Packet Tracer PC commands.`);
   }
 
   function renderDevicePanes(ls) {
     const { lab } = ls;
-    const nd = lab.nodes.find((n) => n.id === ls.selectedNodeId) || lab.nodes[0];
+    const devName = ls.activeDevice;
+    const sess = getActiveSession(ls);
+    const nd = lab.nodes.find((n) => n.label === devName) || lab.nodes.find((n) => n.id === ls.selectedNodeId) || lab.nodes[0];
     const solved = isLabSolved(ls);
-    el.cliDeviceTitle.textContent = `${ls.activeDevice} — Cisco Packet Tracer Console (${(lab.devices || [ls.activeDevice]).length} Devices to Configure)`;
+    const devTypeLabel = (nd ? nd.type : "router").toUpperCase();
+    el.cliDeviceTitle.textContent = `${devName} (${devTypeLabel}) — Cisco Packet Tracer Device Window`;
 
-    // Config Tab
-    const rows = lab.links
+    // 1) Interactive Config Tab (Synced Live with CLI!)
+    const appliedList = (sess && sess.appliedConfigs) ? sess.appliedConfigs : [];
+    const cfgRows = lab.links
       .map((lk) => {
         const up = lk.status !== "red" || solved;
         return `<tr>
-          <td class="mono">${escapeHtml(lk.label)}</td>
+          <td class="mono text-cisco">${escapeHtml(lk.label)}</td>
           <td><span style="color:${up ? "#4ade80" : "#f87171"};font-weight:700">${up ? "up / up" : "down / alert"}</span></td>
           <td class="mono">${escapeHtml(nd ? nd.sub : "Configured")}</td>
           <td>${escapeHtml(lab.section)}</td>
@@ -1347,59 +1585,139 @@
       })
       .join("");
     el.ptConfigPane.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <strong>Device Configuration Overview — ${escapeHtml(nd ? nd.label : lab.deviceName)}</strong>
-        <span class="lab-badge">${escapeHtml(lab.id)}</span>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <strong>Interactive Config GUI — ${escapeHtml(devName)}</strong>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="pt-cfg-mini-btn" id="ptGuiSaveNvramBtn">💾 Save NVRAM (copy run start)</button>
+          <button type="button" class="pt-cfg-mini-btn" id="ptGuiShowRunBtn">📄 View Running-Config in CLI</button>
+        </div>
       </div>
-      <table class="ref-table">
-        <thead><tr><th>Interface / Link</th><th>Line Status</th><th>Role / IP</th><th>Domain</th></tr></thead>
-        <tbody>${rows}</tbody>
+      <div class="pt-gui-quick-bar">
+        <input type="text" id="ptGuiCmdInput" class="pt-gui-input mono" placeholder="Quick IOS config command (e.g. interface Gi0/0, ip address 10.1.1.1 255.255.255.0, no shutdown)..." />
+        <button type="button" class="btn btn-primary btn-sm" id="ptGuiApplyCmdBtn">Apply to ${escapeHtml(devName)}</button>
+      </div>
+      <table class="ref-table" style="margin-top:10px;">
+        <thead><tr><th>Topology Link / Interface</th><th>Line Status</th><th>Device Role / IP</th><th>Domain</th></tr></thead>
+        <tbody>${cfgRows}</tbody>
       </table>
+      <div style="margin-top:10px;font-size:11.5px;color:#94a3b8;">
+        Applied CLI commands on <strong>${escapeHtml(devName)}</strong>: <strong class="text-cisco">${appliedList.length}</strong>
+        ${appliedList.length ? `<pre class="pt-cfg-pre" style="margin-top:6px;max-height:95px;overflow:auto;">${escapeHtml(appliedList.join("\n"))}</pre>` : ""}
+      </div>
     `;
+    const saveNvramBtn = document.getElementById("ptGuiSaveNvramBtn");
+    if (saveNvramBtn) {
+      saveNvramBtn.onclick = () => {
+        if (sess.mode === "user") executeCliCommand("enable", devName);
+        executeCliCommand(sess.mode === "priv" ? "copy running-config startup-config" : "do copy running-config startup-config", devName);
+        renderLab();
+      };
+    }
+    const showRunBtn = document.getElementById("ptGuiShowRunBtn");
+    if (showRunBtn) {
+      showRunBtn.onclick = () => {
+        if (sess.mode === "user") executeCliCommand("enable", devName);
+        executeCliCommand(sess.mode === "priv" ? "show running-config" : "do show running-config", devName);
+        setPtDeviceTab("cli");
+        renderLab();
+      };
+    }
+    const guiApplyBtn = document.getElementById("ptGuiApplyCmdBtn");
+    const guiCmdIn = document.getElementById("ptGuiCmdInput");
+    if (guiApplyBtn && guiCmdIn) {
+      const runGuiCmd = () => {
+        const val = guiCmdIn.value.trim();
+        if (!val) return;
+        if (sess.mode === "user") executeCliCommand("enable", devName);
+        if (sess.mode === "priv") executeCliCommand("configure terminal", devName);
+        executeCliCommand(val, devName);
+        guiCmdIn.value = "";
+        renderLab();
+      };
+      guiApplyBtn.onclick = runGuiCmd;
+      guiCmdIn.addEventListener("keydown", (e) => { if (e.key === "Enter") runGuiCmd(); });
+    }
 
-    // Physical Tab
-    const portCount = nd && nd.type === "switch" ? 12 : 4;
+    // 2) Realistic Physical Chassis Tab
+    const isSw = nd && (nd.type === "switch" || nd.type === "mls");
+    const portCount = isSw ? 16 : nd && nd.type === "router" ? 6 : 2;
     let portsHtml = "";
     for (let i = 0; i < portCount; i++) {
       const isDown = !solved && i === portCount - 1;
-      portsHtml += `<div class="pt-rj45${isDown ? " down" : ""}" title="Port ${i + 1}"></div>`;
+      const pLabel = isSw ? `Fa0/${i + 1}` : `Gi0/${i}`;
+      portsHtml += `<div class="pt-rj45${isDown ? " down" : ""}" title="${pLabel} — ${isDown ? "Link Down" : "Link Up"}"><span class="pt-port-led"></span></div>`;
     }
     el.ptPhysicalPane.innerHTML = `
-      <strong>Physical Device View — ${escapeHtml(nd ? nd.label : lab.deviceName)} (${(nd ? nd.type : "switch").toUpperCase()})</strong>
-      <p style="font-size:11.8px;color:#94a3b8;margin-top:4px;">Power: ON &bull; Module Status: Operational &bull; Link LEDs reflect real-time lab status.</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong>Physical Chassis — ${escapeHtml(devName)} (${devTypeLabel})</strong>
+        <span class="study-mastered-pill">POWER: ON</span>
+      </div>
+      <p style="font-size:11.8px;color:#94a3b8;margin:0 0 8px;">Cisco IOS Hardware Front Panel &bull; Green LED = Up/Forwarding &bull; Red LED = Shutdown/Alert.</p>
       <div class="pt-chassis">
         <div>
-          <div style="font-weight:700;color:#38bdf8;font-size:12px;">CISCO SYSTEMS</div>
-          <div class="mono" style="font-size:11px;color:#94a3b8;">${escapeHtml(nd ? nd.label : lab.deviceName)} &bull; ${escapeHtml(nd ? nd.sub : "")}</div>
+          <div style="font-weight:800;color:#38bdf8;font-size:12.5px;letter-spacing:0.06em;">CISCO SYSTEMS</div>
+          <div class="mono" style="font-size:11px;color:#cbd5e1;margin-top:2px;">${escapeHtml(devName)} &bull; ${escapeHtml(nd ? nd.sub : "")}</div>
+          <div style="font-size:10.5px;color:#64748b;margin-top:4px;">Model: ${isSw ? "Catalyst 2960-24TT" : nd && nd.type === "router" ? "ISR 4331/K9" : "Endpoint NIC"}</div>
         </div>
         <div class="pt-port-bank">${portsHtml}</div>
       </div>
     `;
 
-    // Desktop Tab
+    // 3) Interactive Packet Tracer Desktop Tab (IP Configuration + Live Command Prompt)
+    const net = (sess && sess.pcNet) || { mode: "static", ip: "192.168.1.10", mask: "255.255.255.0", gw: "192.168.1.1", dns: "8.8.8.8" };
+    const pHist = (sess && sess.pcPromptHistory) || [`Cisco Packet Tracer PC Command Line 1.0 — ${devName}`];
     el.ptDesktopPane.innerHTML = `
-      <strong>Desktop Utilities — ${escapeHtml(nd ? nd.label : lab.deviceName)}</strong>
-      <p style="font-size:12px;color:#94a3b8;margin:6px 0 12px;">Quick connectivity check simulating Packet Tracer Desktop Command Prompt.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <button class="btn btn-primary" id="ptDesktopPingBtn" style="padding:6px 12px;font-size:12px;">Run Ping Test</button>
-        <button class="btn btn-secondary" id="ptDesktopIpBtn" style="padding:6px 12px;font-size:12px;">Show IP Config</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+        <strong>Packet Tracer Desktop — ${escapeHtml(devName)}</strong>
+        <span class="lab-badge">${sess && sess.isEndpoint ? "Endpoint Desktop" : "Admin Desktop Utility"}</span>
       </div>
-      <pre class="ref-code" id="ptDesktopOut">C:\\&gt; Ready. Click "Run Ping Test" or switch to the CLI tab to configure ${escapeHtml(lab.deviceName)}.</pre>
+      <div class="pt-desktop-grid">
+        <div class="pt-ipcfg-box">
+          <div style="font-size:11px;font-weight:800;color:#7dd3fc;text-transform:uppercase;margin-bottom:6px;">IP Configuration</div>
+          <div class="pt-ipcfg-row"><label>IPv4 Address</label><input id="ptPcIp" class="pt-gui-input mono" value="${escapeHtml(net.ip)}" /></div>
+          <div class="pt-ipcfg-row"><label>Subnet Mask</label><input id="ptPcMask" class="pt-gui-input mono" value="${escapeHtml(net.mask)}" /></div>
+          <div class="pt-ipcfg-row"><label>Default Gateway</label><input id="ptPcGw" class="pt-gui-input mono" value="${escapeHtml(net.gw)}" /></div>
+          <div class="pt-ipcfg-row"><label>DNS Server</label><input id="ptPcDns" class="pt-gui-input mono" value="${escapeHtml(net.dns)}" /></div>
+          <button type="button" class="btn btn-primary btn-sm" id="ptPcSaveIpBtn" style="margin-top:6px;width:100%;">Apply IP Config</button>
+        </div>
+        <div class="pt-cmd-box">
+          <div style="font-size:11px;font-weight:800;color:#7dd3fc;text-transform:uppercase;margin-bottom:6px;">Command Prompt (Interactive)</div>
+          <pre class="pt-cmd-log" id="ptDesktopOut">${escapeHtml(pHist.join("\n"))}</pre>
+          <div class="pt-cmd-input-row">
+            <span class="mono" style="color:#4ade80;font-weight:700;">C:\\&gt;</span>
+            <input type="text" id="ptPcPromptInput" class="pt-gui-input mono" placeholder="ipconfig, ping 10.1.1.1, tracert ..., arp -a, help" />
+            <button type="button" class="pt-cfg-mini-btn" id="ptPcRunCmdBtn">Run</button>
+          </div>
+        </div>
+      </div>
     `;
-    const pingBtn = document.getElementById("ptDesktopPingBtn");
-    const ipBtn = document.getElementById("ptDesktopIpBtn");
-    const outPre = document.getElementById("ptDesktopOut");
-    if (pingBtn) {
-      pingBtn.onclick = () => {
-        outPre.textContent = solved
-          ? `C:\\> ping ${nd ? nd.sub : "10.10.10.1"}\nReply from ${nd ? nd.sub : "10.10.10.1"}: bytes=32 time=1ms TTL=128\nReply from ${nd ? nd.sub : "10.10.10.1"}: bytes=32 time<1ms TTL=128\nPackets: Sent = 4, Received = 4, Lost = 0 (0% loss) — Lab DONE!`
-          : `C:\\> ping ${nd ? nd.sub : "10.10.10.1"}\nRequest timed out.\nNote: Required device configurations are not yet complete across ${(lab.devices || [ls.activeDevice]).join(", ")}.`;
+    const saveIpBtn = document.getElementById("ptPcSaveIpBtn");
+    if (saveIpBtn && sess) {
+      saveIpBtn.onclick = () => {
+        sess.pcNet = {
+          mode: "static",
+          ip: (document.getElementById("ptPcIp")?.value || "").trim(),
+          mask: (document.getElementById("ptPcMask")?.value || "").trim(),
+          gw: (document.getElementById("ptPcGw")?.value || "").trim(),
+          dns: (document.getElementById("ptPcDns")?.value || "").trim(),
+        };
+        showToast(`Updated IP configuration on ${devName}.`);
       };
     }
-    if (ipBtn) {
-      ipBtn.onclick = () => {
-        outPre.textContent = `Device: ${nd ? nd.label : ls.activeDevice}\nAddress / Role: ${nd ? nd.sub : "Default"}\nLab Section: ${lab.section}\nLab Status: ${solved ? "DONE (Verified)" : "In Progress"}`;
+    const runPcBtn = document.getElementById("ptPcRunCmdBtn");
+    const pcIn = document.getElementById("ptPcPromptInput");
+    const outLog = document.getElementById("ptDesktopOut");
+    if (outLog) outLog.scrollTop = outLog.scrollHeight;
+    if (runPcBtn && pcIn && sess) {
+      const execPc = () => {
+        const v = pcIn.value.trim();
+        if (!v) return;
+        runPcPromptCommand(ls, sess, v);
+        renderDevicePanes(ls);
+        setTimeout(() => document.getElementById("ptPcPromptInput")?.focus(), 10);
       };
+      runPcBtn.onclick = execPc;
+      pcIn.addEventListener("keydown", (e) => { if (e.key === "Enter") execPc(); });
     }
   }
 
@@ -3247,6 +3565,46 @@
   document.querySelectorAll(".nav-item").forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
   });
+
+  // Packet Tracer Canvas Zoom, Labels & Expand Controls
+  const ptZoomOutBtn = document.getElementById("ptZoomOutBtn");
+  const ptZoomInBtn = document.getElementById("ptZoomInBtn");
+  const ptZoomLabel = document.getElementById("ptZoomLabel");
+  const ptToggleLabelsBtn = document.getElementById("ptToggleLabelsBtn");
+  const ptExpandCanvasBtn = document.getElementById("ptExpandCanvasBtn");
+
+  function refreshActivePtCanvas() {
+    const ls = state.examLabs && state.examLabs[state.currentLabIdx];
+    if (ptZoomLabel) ptZoomLabel.textContent = `${Math.round(ptCanvasZoom * 100)}%`;
+    if (ls) renderPacketTracerCanvas(ls);
+  }
+  if (ptZoomOutBtn) {
+    ptZoomOutBtn.addEventListener("click", () => {
+      ptCanvasZoom = Math.max(0.85, Math.round((ptCanvasZoom - 0.15) * 100) / 100);
+      refreshActivePtCanvas();
+    });
+  }
+  if (ptZoomInBtn) {
+    ptZoomInBtn.addEventListener("click", () => {
+      ptCanvasZoom = Math.min(1.6, Math.round((ptCanvasZoom + 0.15) * 100) / 100);
+      refreshActivePtCanvas();
+    });
+  }
+  if (ptToggleLabelsBtn) {
+    ptToggleLabelsBtn.addEventListener("click", () => {
+      ptShowLinkLabels = !ptShowLinkLabels;
+      ptToggleLabelsBtn.classList.toggle("active", ptShowLinkLabels);
+      refreshActivePtCanvas();
+    });
+  }
+  if (ptExpandCanvasBtn) {
+    ptExpandCanvasBtn.addEventListener("click", () => {
+      ptCanvasExpanded = !ptCanvasExpanded;
+      ptExpandCanvasBtn.classList.toggle("active", ptCanvasExpanded);
+      ptExpandCanvasBtn.textContent = ptCanvasExpanded ? "⤡ Compact" : "⤢ Expand";
+      refreshActivePtCanvas();
+    });
+  }
 
   // Phase Stepper Clicks
   el.stepPhaseLabs.addEventListener("click", () => setExamPhase("labs"));

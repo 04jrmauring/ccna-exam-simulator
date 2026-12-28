@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>CCNA 200-301 — Cisco Packet Tracer Lab &amp; 100Q Exam Simulator</title>
-  <link rel="stylesheet" href="styles.css?v=36" />
+  <link rel="stylesheet" href="styles.css?v=37" />
 </head>
 <body>
   <!-- ====================================================================== -->
@@ -696,15 +696,24 @@
                     <span class="pt-ws-tab">[Physical]</span>
                     <span class="pt-ws-crumb" id="topoCaption">Root / Lab Topology</span>
                   </div>
-                  <div class="pt-link-legend">
-                    <span><i class="tri-dot green"></i> Up/Trusted</span>
-                    <span><i class="tri-dot orange"></i> Standby/Warn</span>
-                    <span><i class="tri-dot red"></i> Down/Alert</span>
+                  <div class="pt-canvas-controls">
+                    <div class="pt-zoom-group" role="group" aria-label="Topology canvas controls">
+                      <button type="button" class="pt-ctl-btn" id="ptZoomOutBtn" title="Zoom Out">−</button>
+                      <span class="pt-zoom-label mono" id="ptZoomLabel">100%</span>
+                      <button type="button" class="pt-ctl-btn" id="ptZoomInBtn" title="Zoom In">+</button>
+                      <button type="button" class="pt-ctl-btn active" id="ptToggleLabelsBtn" title="Toggle Interface Labels">Labels</button>
+                      <button type="button" class="pt-ctl-btn" id="ptExpandCanvasBtn" title="Expand Topology View">⤢ Expand</button>
+                    </div>
+                    <div class="pt-link-legend">
+                      <span><i class="tri-dot green"></i> Up</span>
+                      <span><i class="tri-dot orange"></i> Standby</span>
+                      <span><i class="tri-dot red"></i> Down</span>
+                    </div>
                   </div>
                 </div>
 
                 <div class="pt-canvas-stage" id="ptCanvasStage">
-                  <svg id="topologySvg" class="pt-svg" viewBox="0 0 680 285" role="img" aria-label="Cisco Packet Tracer Logical Topology"></svg>
+                  <svg id="topologySvg" class="pt-svg" viewBox="0 0 840 360" role="img" aria-label="Cisco Packet Tracer Logical Topology"></svg>
                 </div>
 
                 <!-- Packet Tracer Bottom Realtime & PDU Bar -->
@@ -1673,7 +1682,7 @@
   <script src="data/study_materials_v2.js?v=34"></script>
   <script src="data/study_materials_v3.js?v=36"></script>
   <script src="auth-client.bundle.js?v=1"></script>
-  <script src="app.js?v=36"></script>
-  <script src="features_pro.js?v=36"></script>
+  <script src="app.js?v=37"></script>
+  <script src="features_pro.js?v=37"></script>
 </body>
 </html>

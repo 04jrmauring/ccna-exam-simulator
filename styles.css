@@ -5230,3 +5230,59 @@ body[data-accent="amber"] {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Executive Performance Analytics Charts (Radar + Trend) */
+.pro-analytics-wrap {
+  margin-bottom: 6px;
+}
+.pro-radar-wrap {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+.pro-radar-svg {
+  width: 100%;
+  max-width: 245px;
+  height: auto;
+  margin: 0 auto;
+  display: block;
+}
+.pro-radar-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.pro-radar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.2px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+.pro-trend-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 6px;
+}
+.pro-empty-chart {
+  padding: 24px 16px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 12.8px;
+  color: #94a3b8;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px dashed rgba(148, 163, 184, 0.25);
+  margin-top: 8px;
+}
+@media (max-width: 960px) {
+  .pro-radar-wrap {
+    grid-template-columns: 1fr;
+  }
+}

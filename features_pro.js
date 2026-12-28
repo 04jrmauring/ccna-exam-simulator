@@ -873,13 +873,304 @@
   }
 
   // ==========================================================================
-  // 5. EVENT HOOKS & PWA SERVICE WORKER REGISTRATION
+  // 5. EXECUTIVE PERFORMANCE ANALYTICS SUITE (RADAR, TREND, FORMATS & WEAK SUBTOPICS)
+  // ==========================================================================
+  function renderProAnalytics() {
+    const view = document.getElementById("view-analytics");
+    if (!view || !bridge()) return;
+
+    let proBox = document.getElementById("proAnalyticsMount");
+    if (!proBox) {
+      proBox = document.createElement("div");
+      proBox.id = "proAnalyticsMount";
+      proBox.className = "pro-analytics-wrap";
+      const header = view.querySelector(".page-header-row");
+      if (header && header.nextSibling) view.insertBefore(proBox, header.nextSibling);
+      else view.appendChild(proBox);
+    }
+
+    const pool = window.CCNA_QUESTION_POOL || [];
+    const ddPool = window.CCNA_DRAG_DROP_POOL || [];
+    const studyTopics = window.CCNA_STUDY_TOPICS || [];
+    const prog = bridge().getBankProgress();
+    const hist = bridge().getHistories();
+    const allExams = [
+      ...(hist.proctor || []).map((h) => ({ ...h, kind: "Proctored" })),
+      ...(hist.mock || []).map((h) => ({ ...h, kind: "Mock" })),
+      ...(hist.section || []).map((h) => ({ ...h, kind: "Section" })),
+    ].sort((a, b) => (Date.parse(a.isoDate || a.date || "") || 0) - (Date.parse(b.isoDate || b.date || "") || 0));
+
+    // KPI Calculations
+    const bestScaled = allExams.reduce((mx, h) => Math.max(mx, Number(h.scaledScore) || 0), 0);
+    const avgScaled = allExams.length
+      ? Math.round(allExams.reduce((s, h) => s + (Number(h.scaledScore) || 300), 0) / allExams.length)
+      : 0;
+    const passCount = allExams.filter((h) => Number(h.scaledScore) >= 825 || h.passed).length;
+
+    const allAttempted = pool.filter((q) => prog[q.id] === "correct" || prog[q.id] === "wrong");
+    const allCorrect = pool.filter((q) => prog[q.id] === "correct");
+    const overallAcc = allAttempted.length ? Math.round((allCorrect.length / allAttempted.length) * 100) : 0;
+
+    const hardQs = pool.filter((q) => q.hardExam === true || String(q.id || "").startsWith("HARD-"));
+    const hardRight = hardQs.filter((q) => prog[q.id] === "correct").length;
+    const hardAtt = hardQs.filter((q) => prog[q.id] === "correct" || prog[q.id] === "wrong").length;
+    const hardAcc = hardAtt ? Math.round((hardRight / hardAtt) * 100) : 0;
+
+    const masteredGuides = bridge().getMasteredStudyIds().length;
+    const drillBestObj = loadDrillBest();
+    const drillTop = Object.values(drillBestObj).reduce((m, v) => Math.max(m, Number(v) || 0), 0);
+
+    // 6-Domain Mastery (combines bank progress + historical exam domain breakdowns if available)
+    const domains = [
+      { code: "1.0", short: "1.0 Net Fund", weight: 20 },
+      { code: "2.0", short: "2.0 Net Access", weight: 20 },
+      { code: "3.0", short: "3.0 IP Conn", weight: 25 },
+      { code: "4.0", short: "4.0 IP Svcs", weight: 10 },
+      { code: "5.0", short: "5.0 Security", weight: 15 },
+      { code: "6.0", short: "6.0 Auto/AI", weight: 10 },
+    ];
+    const domStats = domains.map((d) => {
+      const qs = pool.filter((q) => q.sectionCode === d.code);
+      const cor = qs.filter((q) => prog[q.id] === "correct").length;
+      const wrg = qs.filter((q) => prog[q.id] === "wrong").length;
+      const att = cor + wrg;
+      const pct = att > 0 ? Math.round((cor / att) * 100) : 0;
+      return { ...d, total: qs.length, cor, wrg, att, pct };
+    });
+
+    // Build 6-Axis SVG Radar Chart
+    const cx = 145, cy = 128, R = 86;
+    const polar = (idx, pct) => {
+      const ang = (-Math.PI / 2) + (idx * 2 * Math.PI) / 6;
+      const r = (Math.max(6, pct) / 100) * R;
+      return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)];
+    };
+    const polyPts = (vals) => vals.map((v, i) => polar(i, v).map((n) => n.toFixed(1)).join(",")).join(" ");
+    const rings = [25, 50, 75, 100]
+      .map((lv) => `<polygon points="${polyPts([lv, lv, lv, lv, lv, lv])}" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="1" />`)
+      .join("");
+    const passRing = `<polygon points="${polyPts([82.5, 82.5, 82.5, 82.5, 82.5, 82.5])}" fill="none" stroke="rgba(16,185,129,0.55)" stroke-width="1.3" stroke-dasharray="4 3" />`;
+    const axes = domStats
+      .map((d, i) => {
+        const [x, y] = polar(i, 100);
+        const [lx, ly] = polar(i, 122);
+        return `
+          <line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.22)" stroke-width="1" />
+          <text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="9.5" font-weight="700">${d.short}</text>
+        `;
+      })
+      .join("");
+    const dataPoly = `<polygon points="${polyPts(domStats.map((d) => d.pct))}" fill="rgba(0,188,235,0.24)" stroke="#00bceb" stroke-width="2.2" />`;
+    const dataDots = domStats
+      .map((d, i) => {
+        const [x, y] = polar(i, d.pct);
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.8" fill="${d.pct >= 82 ? "#10b981" : d.pct >= 60 ? "#f59e0b" : "#38bdf8"}" stroke="#0b1221" stroke-width="1.3"><title>${d.short}: ${d.pct}% (${d.cor}/${d.att})</title></circle>`;
+      })
+      .join("");
+
+    // Build Score Progression SVG Line Chart (last 12 attempts)
+    const recent = allExams.slice(-12);
+    let trendSvg = `<div class="pro-empty-chart">Complete a Mock, Proctored, or Section Exam to plot your 300–1000 score progression against the 825 CCNA passing line.</div>`;
+    if (recent.length > 0) {
+      const W = 420, H = 195, padL = 38, padR = 16, padT = 16, padB = 28;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const yFor = (sc) => padT + plotH * (1 - (Math.max(300, Math.min(1000, sc)) - 300) / 700);
+      const xFor = (i) => (recent.length === 1 ? padL + plotW / 2 : padL + (i / (recent.length - 1)) * plotW);
+      const passY = yFor(825);
+      const pts = recent.map((h, i) => ({ x: xFor(i), y: yFor(Number(h.scaledScore) || 300), sc: Number(h.scaledScore) || 300, kind: h.kind, dt: h.date || `#${i + 1}` }));
+      const linePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+      const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} L${pts[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+      trendSvg = `
+        <svg viewBox="0 0 ${W} ${H}" class="pro-trend-svg" role="img" aria-label="CCNA Exam Score Trend">
+          <defs>
+            <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#00bceb" stop-opacity="0.35" />
+              <stop offset="100%" stop-color="#00bceb" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          ${[300, 500, 700, 825, 1000]
+            .map((v) => {
+              const yy = yFor(v);
+              const isPass = v === 825;
+              return `<line x1="${padL}" y1="${yy.toFixed(1)}" x2="${W - padR}" y2="${yy.toFixed(1)}" stroke="${isPass ? "#10b981" : "rgba(148,163,184,0.16)"}" stroke-width="${isPass ? 1.5 : 1}" stroke-dasharray="${isPass ? "5 3" : ""}" />
+                      <text x="${padL - 6}" y="${(yy + 3.5).toFixed(1)}" text-anchor="end" fill="${isPass ? "#6ee7b7" : "#64748b"}" font-size="9" font-family="JetBrains Mono, monospace">${v}</text>`;
+            })
+            .join("")}
+          <path d="${areaPath}" fill="url(#trendGrad)" />
+          <path d="${linePath}" fill="none" stroke="#00bceb" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />
+          ${pts
+            .map(
+              (p, i) => `
+            <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.2" fill="${p.sc >= 825 ? "#10b981" : "#f59e0b"}" stroke="#0b1221" stroke-width="1.5">
+              <title>${esc(p.kind)} (${esc(p.dt)}): ${p.sc}/1000</title>
+            </circle>
+            <text x="${p.x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="8.5" font-family="JetBrains Mono, monospace">#${i + 1}</text>
+          `
+            )
+            .join("")}
+          <text x="${W - padR}" y="${(passY - 4).toFixed(1)}" text-anchor="end" fill="#6ee7b7" font-size="9" font-weight="700">825 PASS LINE</text>
+        </svg>
+      `;
+    }
+
+    // Question Format Breakdown
+    const formats = [
+      { label: "Hard CCNA v1.1 Exam Pack", list: hardQs },
+      { label: "CLI / Topology Exhibits", list: pool.filter((q) => Boolean(q.exhibit)) },
+      { label: "Multi-Select (Choose 2/3)", list: pool.filter((q) => q.type === "multi" || Array.isArray(q.correct)) },
+      { label: "Single-Choice MCQ", list: pool.filter((q) => q.type !== "multi" && !Array.isArray(q.correct)) },
+      { label: "Drag & Drop Items", list: ddPool },
+    ].map((f) => {
+      const cor = f.list.filter((q) => prog[q.id] === "correct").length;
+      const wrg = f.list.filter((q) => prog[q.id] === "wrong").length;
+      const att = cor + wrg;
+      const pct = att ? Math.round((cor / att) * 100) : 0;
+      return { ...f, total: f.list.length, cor, att, pct };
+    });
+
+    // Weakest Subtopics
+    const subMap = new Map();
+    pool.forEach((q) => {
+      const st = prog[q.id];
+      if (st !== "correct" && st !== "wrong") return;
+      const key = `${q.sectionCode} • ${q.subtopic || "General"}`;
+      if (!subMap.has(key)) subMap.set(key, { cor: 0, wrg: 0, code: q.sectionCode });
+      if (st === "correct") subMap.get(key).cor++;
+      else subMap.get(key).wrg++;
+    });
+    const weakSubs = [...subMap.entries()]
+      .filter(([, s]) => s.wrg > 0)
+      .map(([name, s]) => ({ name, ...s, acc: Math.round((s.cor / (s.cor + s.wrg)) * 100) }))
+      .sort((a, b) => a.acc - b.acc || b.wrg - a.wrg)
+      .slice(0, 6);
+
+    proBox.innerHTML = `
+      <div class="kpi-grid" style="margin-bottom:16px;">
+        <div class="panel kpi-card">
+          <span class="kpi-label">Best / Avg Scaled Score</span>
+          <strong class="kpi-val ${bestScaled >= 825 ? "text-green" : "text-cisco"}">${bestScaled || "—"} <span style="font-size:13px;color:#94a3b8;">/ 1000</span></strong>
+          <span class="kpi-sub">Avg: ${avgScaled || "—"} &bull; Passed: ${passCount}/${allExams.length} exams</span>
+        </div>
+        <div class="panel kpi-card">
+          <span class="kpi-label">Question Bank Accuracy</span>
+          <strong class="kpi-val ${overallAcc >= 82 ? "text-green" : "text-orange"}">${allAttempted.length ? `${overallAcc}%` : "—"}</strong>
+          <span class="kpi-sub">${allCorrect.length} mastered / ${allAttempted.length} studied (${pool.length.toLocaleString()} pool)</span>
+        </div>
+        <div class="panel kpi-card">
+          <span class="kpi-label">Hard CCNA v1.1 Pack</span>
+          <strong class="kpi-val text-cisco">${hardRight} / ${hardQs.length}</strong>
+          <span class="kpi-sub">${hardAtt ? `${hardAcc}% accuracy on attempted Hard Qs` : "200 real-exam difficulty Qs ready"}</span>
+        </div>
+        <div class="panel kpi-card">
+          <span class="kpi-label">Curriculum &amp; Speed Drill</span>
+          <strong class="kpi-val text-green">${masteredGuides} / ${studyTopics.length}</strong>
+          <span class="kpi-sub">3D Guides mastered &bull; Speed Drill Best: ${drillTop} pts</span>
+        </div>
+      </div>
+
+      <div class="two-col-cards" style="margin-bottom:16px;">
+        <div class="panel card-pad">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <h2 class="card-h2" style="margin:0;">6-Domain CCNA Blueprint Radar</h2>
+            <span class="study-tag">Dashed Green = 82.5% Pass Target</span>
+          </div>
+          <p class="card-desc">Visual mastery across all 6 official CCNA 200-301 v1.1 domains.</p>
+          <div class="pro-radar-wrap">
+            <svg viewBox="0 0 290 256" class="pro-radar-svg" role="img" aria-label="6-Domain CCNA Radar Chart">
+              ${rings}
+              ${passRing}
+              ${axes}
+              ${dataPoly}
+              ${dataDots}
+            </svg>
+            <div class="pro-radar-legend">
+              ${domStats
+                .map(
+                  (d) => `
+                <div class="pro-radar-row">
+                  <span><strong>${d.short}</strong> <small style="color:#64748b;">(${d.weight}%)</small></span>
+                  <span class="mono ${d.pct >= 82 ? "text-green" : d.att ? "text-cisco" : ""}">${d.att ? `${d.pct}% (${d.cor}/${d.att})` : `0 studied`}</span>
+                </div>`
+                )
+                .join("")}
+            </div>
+          </div>
+        </div>
+
+        <div class="panel card-pad">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <h2 class="card-h2" style="margin:0;">Exam Score Progression (300–1000)</h2>
+            <span class="lab-badge">${allExams.length} Recorded Attempt${allExams.length === 1 ? "" : "s"}</span>
+          </div>
+          <p class="card-desc">Chronological Mock, Proctored, and Section exam scaled scores vs Cisco's 825 passing threshold.</p>
+          ${trendSvg}
+        </div>
+      </div>
+
+      <div class="two-col-cards" style="margin-bottom:18px;">
+        <div class="panel card-pad">
+          <h2 class="card-h2">Mastery by Question Format</h2>
+          <p class="card-desc">Compare your accuracy across Hard CCNA v1.1 scenarios, CLI exhibits, multi-select, and drag-and-drop items.</p>
+          <div class="blueprint-list">
+            ${formats
+              .map(
+                (f) => `
+              <div class="bp-row">
+                <div class="bp-top">
+                  <span><strong>${esc(f.label)}</strong> <small style="color:#64748b;">(${f.total} pool)</small></span>
+                  <span class="mono">${f.att ? `${f.pct}% (${f.cor}/${f.att})` : "Not attempted yet"}</span>
+                </div>
+                <div class="bp-bar-track"><div class="bp-bar-fill ${f.pct >= 82 ? "good" : ""}" style="width:${f.pct}%"></div></div>
+              </div>`
+              )
+              .join("")}
+          </div>
+        </div>
+
+        <div class="panel card-pad">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <h2 class="card-h2" style="margin:0;">Priority Weakest Subtopics</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="proAnalyticsDrillBtn">🎯 Drill Mistakes &rarr;</button>
+          </div>
+          <p class="card-desc">Lowest-accuracy subtopics ranked for immediate review before your exam.</p>
+          ${
+            weakSubs.length === 0
+              ? `<div class="pro-empty-chart">No missed subtopics recorded yet — take a Section Exam or drill the Hard CCNA v1.1 Pack to populate weak-area insights!</div>`
+              : `<div class="pro-weak-list">
+                  ${weakSubs
+                    .map(
+                      (s) => `
+                    <div class="pro-weak-row">
+                      <div>
+                        <strong>${esc(s.name)}</strong>
+                        <div style="font-size:11.5px;color:#94a3b8;">${s.wrg} missed &bull; ${s.cor} mastered</div>
+                      </div>
+                      <span class="pass-pill ${s.acc >= 75 ? "pass" : "fail"} mono">${s.acc}%</span>
+                    </div>`
+                    )
+                    .join("")}
+                </div>`
+          }
+        </div>
+      </div>
+
+      <div class="study-section-heading" style="margin:6px 0 10px;">Active Exam Session (Live Breakdown)</div>
+    `;
+
+    const drillBtn = proBox.querySelector("#proAnalyticsDrillBtn");
+    if (drillBtn) drillBtn.addEventListener("click", () => bridge().switchView("weak-areas"));
+  }
+
+  // ==========================================================================
+  // 6. EVENT HOOKS & PWA SERVICE WORKER REGISTRATION
   // ==========================================================================
   window.addEventListener("netcert:view", (e) => {
     const v = e.detail && e.detail.viewName;
     if (v === "speed-drill") renderSpeedDrillView();
     if (v === "weak-areas") renderWeakAreasView();
     if (v === "dashboard") renderDashboardReadiness();
+    if (v === "analytics") renderProAnalytics();
     updateWeakSidebarPill();
   });
 

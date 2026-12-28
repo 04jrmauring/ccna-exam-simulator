@@ -886,7 +886,7 @@
   window.addEventListener("netcert:study-topic", (e) => {
     const { topicId, container } = e.detail || {};
     if (!container) return;
-    if (topicId === "routing-protocols" || topicId === "ccna-exam-traps-forensics") {
+    if (topicId === "routing-protocols" || topicId === "ccna-exam-traps-forensics" || topicId === "static-routing-lpm-cef" || topicId === "ospfv2-single-area-deep-dive") {
       mountLpmSandbox(container);
     }
     if (topicId === "end-to-end-packet-walk" || topicId === "osi-ports-cabling") {

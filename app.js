@@ -5739,12 +5739,28 @@
       }
     }
     if (progEl) {
+      const domainMeta = [
+        { code: "1.0", short: "1.0 Net Fund", weight: "20%" },
+        { code: "2.0", short: "2.0 Net Access", weight: "20%" },
+        { code: "3.0", short: "3.0 IP Conn", weight: "25%" },
+        { code: "4.0", short: "4.0 IP Svcs", weight: "10%" },
+        { code: "5.0", short: "5.0 Security", weight: "15%" },
+        { code: "6.0", short: "6.0 Auto/AI", weight: "10%" },
+      ];
+      const domainPills = domainMeta
+        .map((dm) => {
+          const inDom = STUDY_TOPICS.filter((t) => t.sectionCode === dm.code);
+          const doneDom = inDom.filter((t) => masteredSet.has(t.id)).length;
+          return `<span class="study-cov-chip${doneDom === inDom.length && inDom.length > 0 ? " done" : ""}" title="${dm.short} (${dm.weight} exam weight)"><strong>${dm.short}</strong> <em>${dm.weight}</em> &bull; ${doneDom}/${inDom.length}</span>`;
+        })
+        .join("");
       progEl.innerHTML = `
         <div class="study-mastery-meta">
-          <strong>3D Interactive CCNA 200-301 v1.1 Study Hub</strong>
+          <strong>3D Interactive CCNA 200-301 v1.1 Complete Curriculum Hub (1.1–6.7)</strong>
           <span class="mono">${masteredSet.size} / ${STUDY_TOPICS.length} Guides Mastered (${masteredPct}%)</span>
         </div>
         <div class="study-mastery-bar"><div class="study-mastery-fill" style="width:${masteredPct}%"></div></div>
+        <div class="study-cov-strip">${domainPills}</div>
       `;
     }
 
@@ -5785,6 +5801,7 @@
             <span class="study-card-icon-3d" aria-hidden="true">${topic.icon || "📘"}</span>
             <div class="study-card-badges">
               <span class="domain-badge">${escapeHtml(topic.sectionName)}</span>
+              ${topic.blueprintCodes ? `<span class="study-bp-code">Obj ${escapeHtml(topic.blueprintCodes)}</span>` : ""}
               ${isMastered ? '<span class="study-mastered-pill">&#10003; Mastered</span>' : ""}
             </div>
           </div>
@@ -5854,6 +5871,7 @@
           <div>
             <div class="eyebrow-row">
               <span class="domain-badge">${escapeHtml(topic.sectionName)}</span>
+              ${topic.blueprintCodes ? `<span class="study-bp-code">CCNA v1.1 Obj ${escapeHtml(topic.blueprintCodes)}</span>` : ""}
               <span class="lab-badge">Guide ${idx + 1} of ${STUDY_TOPICS.length}</span>
               ${isMastered ? '<span class="study-mastered-pill">&#10003; Mastered</span>' : ""}
             </div>

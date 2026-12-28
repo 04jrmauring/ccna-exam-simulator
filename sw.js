@@ -1,11 +1,11 @@
 // NetCertLab CCNA 200-301 PWA Service Worker (Offline Study Mode)
-const CACHE_NAME = "netcertlab-ccna-v35";
+const CACHE_NAME = "netcertlab-ccna-v36";
 const CORE_ASSETS = [
   "/",
   "/index.html",
-  "/styles.css?v=35",
-  "/app.js?v=35",
-  "/features_pro.js?v=35",
+  "/styles.css?v=36",
+  "/app.js?v=36",
+  "/features_pro.js?v=36",
   "/auth-client.bundle.js?v=1",
   "/manifest.webmanifest",
   "/icon.svg",
